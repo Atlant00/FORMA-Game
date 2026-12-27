@@ -1,19 +1,20 @@
 // Each symbol is a section of the flight plan. The simulation runs in track
 // coordinates so frame rate, camera effects and aspect ratio never affect hits.
 export const transitDuration=1.85
-const cruise=[10.4,11.9,13,14.4]
+export const gemGoals=[75,85,95,105]
+const cruise=[11.6,13,14.2,15.4]
 export const plans=[
-  'o R L M > ^ < F L R ^ M < > F R ^ L M >',
-  'o > [ < ] ^ M F [ R ] L ^ > [ F < M ] ^ [ > L',
-  'o L ^ > ^ M [ F ] ^ < ^ > R F ^ L ] ^ [ M ^ R >',
-  'o M > ! < ? ^ F | ] ! ^ [ ? | F ^ ! > ? < ^ | M ! >'
+  'o R L C > ^ < F L A ~ M < B > F R ^ C L M > A ~ R',
+  'o > [ C < ] ~ M F [ A R ] L ^ > B [ F < M ] ~ C ^ [ > L',
+  'o L ^ C > ~ M [ A F ] ^ < ~ B > R F ^ L ] ~ [ M ^ R > A',
+  'o M > ! A < ? ~ F | ] ! ^ [ C ? | F ^ ! > B ? < ~ | M ! > A ~'
 ].map(p=>p.split(' '))
 const positions=[-1,0,1]
 export const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
 export const laneAt=(o,d)=>o.kind!=='slide'?o.x:o.x*(1-2*clamp((o.z-d-11)/13,0,1))
 export function course(index,mode=0,seed=12){
   const events=[]
-  const step=[21,20,19,19][index]
+  const step=[19,18.5,18,17.5][index]
   let z=12
   const add=(kind,x,offset=0,extra={})=>events.push({kind,x,z:z+offset,...extra})
   const gems=(x,from=0,n=4)=>{for(let j=0;j<n;j++)add('gem',x,from+j*2.35)}
@@ -21,7 +22,9 @@ export function course(index,mode=0,seed=12){
   const pattern=mode===0?plans[index]:Array.from({length:17},(_,j)=>{
     if(!j)return 'o'
     if(j===6||j===13)return 'F'
-    const options=['LRM><^','LRM><^[]','<>^^[]LR','!|?M^<>[]'][index]
+    if(j===3)return 'C'
+    if(j===9)return '~'
+    const options=['LRM><^AB','LRM><^[]AC','<>^^[]LRAB','!|?M^<>[]CB'][index]
     return options[Math.floor(sample()*options.length)]
   })
   for(const [j,key] of pattern.entries()){
@@ -41,6 +44,14 @@ export function course(index,mode=0,seed=12){
       add('pad',x,-.4)
       gems(x,-6,3)
       gems(0,4,3)
+    }else if('ABC'.includes(key)){
+      // Two approaching vehicles, exactly one free lane.
+      const open='ABC'.indexOf(key)-1
+      add('convoy',open)
+      gems(open,-6,5)
+    }else if(key==='~'){
+      add('rift',0)
+      for(const x of positions)add('gem',x,-.15,{high:true})
     }else if(key==='^'){
       add('bar',0)
       for(let k=-1;k<=1;k++){
@@ -75,7 +86,7 @@ const smooth=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt))
 export class Flight{
   constructor(level,mode,ship,emit=()=>{},seed=Date.now()){
     Object.assign(this,{level,mode,ship,emit,seed,lap:0,time:0,d:0,total:0,speed:0,
-      x:0,target:0,velocity:0,bank:0,jump:0,height:0,lives:3,charge:ship===0?.30:0,cooldown:0,landing:0,cameraX:0,roll:0,tricks:0,
+      x:0,target:0,velocity:0,bank:0,jump:0,height:0,lives:3,charge:ship===0?.30:0,cooldown:0,landing:0,cameraX:0,roll:0,tricks:0,bonus:0,stars:0,
       points:0,gems:0,combo:0,maxCombo:0,boost:0,pad:0,warp:0,immune:0,flash:0,shake:0,
       hits:0,slow:0,finished:false,done:false,win:false,portal:0,sectorTime:0})
     this.setCourse()
@@ -92,6 +103,7 @@ export class Flight{
     this.d=0
     this.next=0
     this.place=0
+    this.shield=this.ship>=3
     // A non-contact opponent follows the same gates and jumps as the player.
     this.rival=this.mode===2?null:{d:6,x:-1,target:-1,next:0,speed:0,height:0,bank:0}
     this.drafting=false
@@ -99,7 +111,7 @@ export class Flight{
   get boostDuration(){return this.ship===2?3.3:2.2}
   get ready(){return !this.finished&&this.boost<=0&&this.cooldown<=0&&this.charge>=1}
   recharge(amount){
-    if(!this.boost&&!this.cooldown)this.charge=Math.min(1,this.charge+amount)
+    if(!this.boost&&!this.cooldown)this.charge=Math.min(1,this.charge+amount*(this.ship===4?1.35:1))
   }
   chase(dt,base){
     const r=this.rival
@@ -109,12 +121,12 @@ export class Flight{
     const safe=[true,true,true]
     for(let i=r.next;i<this.events.length;i++){
       const o=this.events[i],distance=o.z-r.d
-      if(distance>r.speed*.78)break
-      if(o.kind==='bar'&&distance<r.speed*.46&&r.lastBar!==o.z){
+      if(distance>Math.min(14,r.speed*.72))break
+      if((o.kind==='bar'||o.kind==='rift')&&distance<r.speed*.46&&r.lastBar!==o.z){
         r.jump=.92
         r.lastBar=o.z
       }
-      if(o.kind==='pulse')r.target=o.x
+      if(o.kind==='pulse'||o.kind==='convoy')r.target=o.x
       if(['wall','slide','fork'].includes(o.kind))safe[o.x+1]=false
       if(o.kind==='pad')r.target=o.x
     }
@@ -126,7 +138,7 @@ export class Flight{
     this.drafting=gap>1&&gap<9&&Math.abs(r.x-this.x)<.45&&!this.boost&&!this.cooldown
     if(this.drafting)this.recharge(.075*dt)
     const sprint=Math.sin(this.sectorTime*1.1+this.level)>.75
-    r.speed=smooth(r.speed,base*(sprint?1.23:.99)-clamp(gap*.09,-2,2),3,dt)
+    r.speed=smooth(r.speed,base*((sprint?1.27:1.037)+this.level*.014)-clamp(gap*.053,-1.45,1.45),3,dt)
     r.d+=r.speed*dt
     if(!r.passed&&r.d<this.d&&r.d<this.length){
       r.passed=true
@@ -162,18 +174,24 @@ export class Flight{
   }
   impact(o){
     if(this.immune>0)return
-    if(this.boost>0){
+    if(this.boost>0&&o.kind!=='rift'){
       this.points+=75
       this.emit('break',o)
       return
     }
     if(this.mode===2)return
+    if(this.shield){
+      this.shield=false
+      this.immune=.72
+      this.emit('shield',o)
+      return
+    }
     this.clean=false
     this.combo=0
     this.lives--
     this.hits++
-    this.immune=1.48
-    this.slow=.75
+    this.immune=.72
+    this.slow=.94
     this.pad=0
     this.shake=.34
     this.flash=.47
@@ -191,10 +209,10 @@ export class Flight{
         this.recharge(.041)
         this.emit('gem',o)
       }
-    }else if(o.kind==='bar'){
-      if(this.height<.16)this.impact(o)
+    }else if(o.kind==='bar'||o.kind==='rift'){
+      if(this.height<(o.kind==='rift'?.30:.16))this.impact(o)
       else{this.vaulted=true;this.recharge(.12);this.points+=120*this.multiplier;this.emit('vault',o)}
-    }else if(o.kind==='pulse'){
+    }else if(o.kind==='pulse'||o.kind==='convoy'){
       if(dx>.54)this.impact(o)
       else{this.recharge(.12);this.points+=130;this.emit('evade',o)}
     }else if(o.kind==='wall'||o.kind==='slide'||o.kind==='fork'){
@@ -217,11 +235,17 @@ export class Flight{
   }
   finish(win){
     this.finished=true
-    this.win=win
+    if(win&&this.rival)this.place=this.rival.d<this.length?1:2
+    this.outpaced=win&&this.mode===0&&this.place===2
+    this.win=win&&!this.outpaced
+    if(this.outpaced){this.emit('lost');return}
     if(win){
       this.drafting=false
       this.target=0
-      this.place=this.rival?(this.rival.d<this.length?1:2):0
+      if(this.mode===0){
+        this.stars=1+Number(this.hits===0)+Number(this.gems>=gemGoals[this.level])
+        this.bonus=60+20*this.level+40*(this.stars-1)
+      }
       this.points+=this.lives*300+(this.place===1?1000:0)
       const next=(this.level+1)%4
       this.upcoming=course(next,this.mode,this.seed+(this.lap+1)*137)

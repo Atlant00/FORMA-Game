@@ -47,7 +47,7 @@ export const sound={
       air.connect(filter).connect(level).connect(context.destination)
       air.start(t);air.stop(t+d)
     }
-    const param={trick:[270,860,.29,.05],gem:[1240,2120,.115,.049],hit:[152,32,.32,.14],jump:[230,640,.22,.06],
+    const param={shield:[1140,245,.34,.06],lost:[350,88,.62,.06],trick:[270,860,.29,.05],gem:[1240,2120,.115,.049],hit:[152,32,.32,.14],jump:[230,640,.22,.06],
       boost:[108,1024,.67,.085],vault:[520,1180,.26,.055],crash:[190,26,.67,.12],
       pad:[184,520,.31,.06],win:[270,1280,.63,.1],world:[430,1440,.68,.054],tap:[550,390,.07,.042],
       repair:[523,1080,.26,.06],flux:[523,1320,.26,.08],break:[230,95,.19,.09]}[kind]

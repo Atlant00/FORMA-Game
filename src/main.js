@@ -1,7 +1,7 @@
 import { worlds, modes, num } from './data.js'
 import { createScene } from './render.js'
 import { fleet, drawShip } from './craft.js'
-import { Flight } from './race.js'
+import { Flight, gemGoals } from './race.js'
 import { sound } from './audio.js'
 
 const $=s=>document.querySelector(s)
@@ -10,7 +10,7 @@ const text=(selector,value)=>{
   const el=$(selector)
   if(el.textContent!==String(value))el.textContent=value
 }
-let prefs={level:0,mode:0,ship:0,owned:[0],bank:0,best:{},completed:[]}
+let prefs={level:0,mode:0,ship:0,owned:[0],bank:0,best:{},completed:[],stars:{}}
 const storageKey='forma-dimensions-v1'
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(storageKey)))}catch{}
 const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(prefs))}catch{}}
@@ -20,12 +20,20 @@ const panel=$('#panel')
 let race=null,state='menu',chosen=prefs.ship,gesture,previous=0
 let lastHUD=0,lastCash=0
 const bestKey=()=>prefs.mode===0?'level'+prefs.level:'mode'+prefs.mode
+function awards(level){
+  const n=prefs.stars[level]||0
+  return '★'.repeat(n)+'☆'.repeat(3-n)
+}
 function setWorld(index){
   view.level=prefs.level=(index+4)%4
   const w=worlds[view.level]
   document.documentElement.style.setProperty('--tint',w.light)
   text('#name',w.name)
-  text('#level',(prefs.mode===0?'Мир ':'Старт ')+num(view.level+1)+' / 04')
+  text('#objective',prefs.mode===0?'Финишируй первым':prefs.mode===1?'Продержись дольше':'Свободный полёт')
+  const stars=Object.values(prefs.stars).reduce((a,b)=>a+b,0)
+  text('#goals',prefs.mode===0?stars+' / 12 ★   ·   Победа, без урона, сбор '+gemGoals[view.level]+' ◆':'')
+
+  text('#level',(prefs.mode===0?'Мир ':'Старт ')+num(view.level+1)+' / 04'+(prefs.mode===0?'   '+awards(view.level):''))
   text('#records',fleet[view.ship].name+'   /   '+(prefs.mode===2?'Свободный полёт':'Рекорд  '+(prefs.best[bestKey()]||0)))
   text('#bank span',prefs.bank)
   text('#modeDesc',modes[prefs.mode].desc)
@@ -33,7 +41,7 @@ function setWorld(index){
   all('[data-mode]').forEach((el,i)=>el.setAttribute('aria-pressed',i===prefs.mode))
   all('.tiles button').forEach((el,i)=>{
     el.setAttribute('aria-pressed',i===view.level)
-    el.querySelector('small').textContent=num(i+1)+(prefs.completed.includes(i)?'  ✓':'')
+    el.querySelector('small').textContent=num(i+1)+(prefs.mode===0?'   '+awards(i):'')+(prefs.completed.includes(i)?'  ✓':'')
   })
   save()
 }
@@ -72,6 +80,7 @@ function pick(i){
   const ship=fleet[i],owned=prefs.owned.includes(i)
   text('#shipname',ship.name)
   text('#perk',ship.perk)
+  text('#cost',owned?(i===prefs.ship?'Выбран':'В ангаре'):ship.price.toLocaleString('ru-RU')+' ◆')
   text('#perkDesc',ship.desc)
   text('#wallet','  /  '+prefs.bank+' ◆')
   all('#ships button').forEach((el,j)=>el.setAttribute('aria-pressed',i===j))
@@ -80,7 +89,9 @@ function pick(i){
 }
 fleet.forEach((ship,i)=>{
   const b=document.createElement('button')
-  b.textContent=ship.name;b.onclick=()=>pick(i)
+  b.textContent=ship.name
+  b.style.setProperty('--ship',ship.light)
+  b.onclick=()=>pick(i)
   $('#ships').append(b)
 })
 $('#garage').onclick=$('#bank').onclick=()=>{pick(prefs.ship);show('hangar')}
@@ -103,7 +114,7 @@ function preview(t){
     canvas.width=w*2;canvas.height=h*2;c.scale(2,2)
   }
   c.clearRect(0,0,w,h)
-  drawShip(c,{id:chosen,x:w/2,y:h*.56,size:Math.min(w*.55,h*.94),yaw:Math.sin(t)*.5,bank:.22*Math.cos(t),elevation:.59,time:t,jet:.4,formation:true})
+  drawShip(c,{id:chosen,x:w/2,y:h*.50,size:Math.min(w*.55,h*(chosen>=3?.78:.90)),yaw:Math.sin(t)*.5,bank:.22*Math.cos(t),elevation:.59,time:t,jet:.4,formation:true})
 }
 const full=$('#full')
 full.hidden=!document.fullscreenEnabled
@@ -136,7 +147,7 @@ function hud(){
   const r=race
   text('#stage',num(r.level+1)+' / '+worlds[r.level].name)
   text('#score',r.score)
-  text('#gemCount',r.gems)
+  text('#gemCount',r.mode===0&&r.gems<gemGoals[r.level]?r.gems+'/'+gemGoals[r.level]:r.gems)
   text('#combo',r.multiplier>1?'×'+r.multiplier:'')
   text('#meters',Math.round(r.total*6)+' м')
   text('#speed b',Math.round(r.speed*21.6))
@@ -157,15 +168,19 @@ function hud(){
   text('#burn b',boost?r.boost.toFixed(1)+' с':r.cooldown>0?'↻ '+r.cooldown.toFixed(1)+' с':r.ready?'Форсаж':'⚡ '+Math.floor(charge*100)+'%')
   const place=r.place||(r.rival?.d>r.d?2:1)
   text('#rank',r.rival?place+' / 2':'')
+  $('#lives').classList.toggle('protected',r.shield)
   $('#rank').classList.toggle('first',place===1)
   sound.drive(r.speed,r.warp)
 }
 function bank(){
   if(!race)return
-  prefs.bank+=race.gems-lastCash
-  lastCash=race.gems
+  prefs.bank+=race.gems+race.bonus-lastCash
+  lastCash=race.gems+race.bonus
   if(state!=='flight'||race.done)prefs.best[bestKey()]=Math.max(race.score,prefs.best[bestKey()]||0)
-  if(race.win&&race.mode===0&&!prefs.completed.includes(race.level))prefs.completed.push(race.level)
+  if(race.win&&race.mode===0){
+    if(!prefs.completed.includes(race.level))prefs.completed.push(race.level)
+    prefs.stars[race.level]=Math.max(race.stars,prefs.stars[race.level]||0)
+  }
   save()
 }
 function start(){
@@ -195,10 +210,26 @@ function summary(paused){
   const last=race.level===3
   const best=prefs.best[bestKey()]||0
   text('#summary',w.name+'  /  '+modes[prefs.mode].name)
-  text('#outcome',paused?'Пауза':race.win?(last?'За горизонтом':'Портал пройден'):'Крушение')
-  text('#stat',paused?'Меняйте полосу, прыгайте и включайте форсаж.':(race.rival&&race.win?(race.place===1?'1-е место  ·  ':'2-е место  ·  '):'')+Math.round(race.total*6)+' м   ·   '+(race.score>best?'Новый рекорд':'Рекорд '+best))
+  const previousStars=Object.entries(prefs.stars).reduce((total,[key,n])=>total+(Number(key)===race.level?0:n),0)
+  const complete=previousStars+race.stars===12
+  const title=race.outpaced?'Второе место':race.win?(complete?'12 из 12 звёзд':'Победа'):'Крушение'
+  text('#outcome',paused?'Пауза':title)
+  const record=race.score>best?'Новый рекорд':'Рекорд '+best
+  const result=race.outpaced?'Соперник впереди на '+Math.ceil((race.rival.d-race.length)*6)+' м. Используйте разгон и форсаж.':
+    Math.round(race.total*6)+' м   ·   '+record
+  text('#stat',paused?modes[race.mode].desc:result)
+  $('#medals').hidden=race.mode!==0
+  if(race.mode===0){
+    const target=gemGoals[race.level]
+    const marks=[race.win,race.hits===0,race.gems>=target]
+    const goals=['Победа','Без урона',Math.min(target,race.gems)+' / '+target+' ◆']
+    const details=goals.map((goal,i)=>'<span class="'+(marks[i]&&race.win?'gold':'')+'">'+
+      (marks[i]&&race.win?'★':'☆')+' '+goal+'</span>').join('')
+    $('#medals').innerHTML=details
+    if(race.bonus)$('#medals').insertAdjacentHTML('beforeend','<small>Награда за гонку +'+race.bonus+' ◆</small>')
+  }
   text('#finalScore',race.score)
-  text('#earned','+'+race.gems)
+  text('#earned','+'+(race.gems+race.bonus))
   text('#streak',race.maxCombo)
   text('#again',paused?'Продолжить':race.win?(last?'Пройти заново':'Дальше · '+worlds[race.level+1].name):'Ещё раз')
   bank()
@@ -277,7 +308,7 @@ function frame(ms){
   if(state==='flight'){
     const steps=Math.max(1,Math.ceil(dt*120))
     for(let i=0;i<steps;i++)race.tick(dt/steps)
-    if(now-lastHUD>1/24){lastHUD=now;hud()}
+    if(now-lastHUD>1/65){lastHUD=now;hud()}
     scene.draw(view,race,now,dt)
     if(race.done)summary(false)
   }else if(state==='menu'){

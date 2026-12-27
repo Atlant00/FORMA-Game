@@ -1,10 +1,13 @@
+import { vehicle } from './vehicles.js'
 // The craft are small convex subassemblies in a local space: z forward, y up.
 // Paint the far panels first; crisp strips along the panel edges catch starlight.
 const {sin,cos}=Math
 export const fleet=[
   {name:'Vector',perk:'Разгон на старте',desc:'На старте форсаж уже заряжен на 30%.',price:0,light:'#61eeff',paint:'#e3f2ff',trim:'#2269ea'},
-  {name:'Manta',perk:'Магнит',desc:'Притягивает кристаллы даже с соседних полос.',price:36,light:'#ffcf69',paint:'#ffad40',trim:'#fc4b20'},
-  {name:'Spectre',perk:'Фазовый привод',desc:'Заряд форсажа расходуется на треть медленнее.',price:80,light:'#eb80ff',paint:'#b8a5ff',trim:'#7536ed'}
+  {name:'Manta',perk:'Магнит',desc:'Притягивает кристаллы даже с соседних полос.',price:500,light:'#ffcf69',paint:'#ffad40',trim:'#fc4b20'},
+  {name:'Spectre',perk:'Фазовый привод',desc:'Заряд форсажа расходуется на треть медленнее.',price:1000,light:'#eb80ff',paint:'#b8a5ff',trim:'#7536ed'},
+  {name:'Halo',perk:'НЛО · Энергокупол',desc:'Раз за гонку купол поглощает удар. В каждом новом секторе купол восстанавливается.',price:5000,light:'#59ffed'},
+  {name:'Nova',perk:'НЛО · Звёздное ядро',desc:'На 35% быстрее копит форсаж. Раз за сектор поглощает удар.',price:10000,light:'#ffce67'}
 ]
 
 function fuselage(id){
@@ -69,7 +72,7 @@ function fuselage(id){
   add('glow',[-.049,.022,-.518],[.049,.022,-.518],[.049,-.021,-.518],[-.049,-.021,-.518])
   return faces
 }
-const hulls=fleet.map((_,i)=>fuselage(i))
+const hulls=fleet.slice(0,3).map((_,i)=>fuselage(i))
 const colors={
   deep:['#13203d','#020615'],dark:['#030713','#304668'],
   glass:['#4279c7','#020919'],window:['#89ceff','#153d70','#020d23','#3b6090'],
@@ -92,6 +95,24 @@ export function haze(ctx,x,y,r,color,strength=1,squash=1){
 
 export function drawShip(ctx,{id=0,x,y,size,bank=0,yaw=0,elevation=.42,time=0,boost=0,jet=1,invincible=0,formation=false}){
   const style=fleet[id], body=hulls[id]
+  if(id>=3){
+    const c=ctx
+    c.save()
+    if(invincible>0)c.globalAlpha*=.72+.24*sin(time*31)
+    const glow=style.light
+    haze(c,x,y,size*.96,glow,.43,.48)
+    if(jet){
+      const length=(.49+boost*.68)*size*jet
+      for(const side of [-1,1]){
+        const u=x+side*.26*size*cos(bank),v=y-side*.26*size*sin(bank)
+        haze(c,u,v+.42*length,size*.11,glow,.9,length/(size*.11))
+        haze(c,u,v+.24*length,size*.037,'#ffffff',.87,length/(size*.065))
+      }
+    }
+    vehicle(c,id+1,x,y,size,yaw+(id===3?time*.6:sin(time*.88)*.17),elevation,bank)
+    c.restore()
+    return
+  }
   const sb=sin(bank),cb=cos(bank),sy=sin(yaw),cy=cos(yaw),sp=sin(elevation),cp=cos(elevation)
   const project=([u,v,w])=>{
     const a=u*cb-v*sb,b=v*cb+u*sb,c=w*cy-a*sy

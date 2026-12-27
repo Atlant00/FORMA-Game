@@ -4,13 +4,16 @@ import assert from 'node:assert/strict'
 // Use the same inputs as a player. Check upcoming hazards near the collision
 // plane, steer into a safe lane, and jump just before low barriers.
 function pilot(f){
-  const active=f.events.slice(f.next).filter(o=>o.z<f.d+f.speed*.60)
-  if(active.some(o=>o.kind==='bar'))f.command('jump')
+  if(f.mode===0&&f.ready)f.command('boost')
+  const active=f.events.slice(f.next).filter(o=>o.z<f.d+Math.min(13,f.speed*.52))
+  if(active.some(o=>(o.kind==='bar'||o.kind==='rift')))f.command('jump')
   const safe=[0,-1,1].filter(x=>!active.some(o=>{
-    if(o.kind==='pulse')return x!==o.x
+    if((o.kind==='pulse'||o.kind==='convoy'))return x!==o.x
     return ['wall','slide','fork'].includes(o.kind)&&o.x===x
   }))
-  if(!safe.includes(f.target))f.command(safe[0]>f.target?'right':'left')
+  const pad=active.find(o=>o.kind==='pad'&&safe.includes(o.x))
+  if(pad&&pad.x!==f.target)f.command(pad.x>f.target?'right':'left')
+  else if(!safe.includes(f.target))f.command(safe[0]>f.target?'right':'left')
 }
 for(let level=0;level<4;level++){
   const race=new Flight(level,0,level%3)
@@ -119,3 +122,43 @@ assert.equal(duel.lap,1)
 assert.equal(duel.place,0)
 assert(duel.x>.99,'steering in transit sets the exit lane')
 console.log('Air rolls, drafting, overtake, finish and portal preview verified')
+
+for(let level=0;level<4;level++){
+  for(let ship=0;ship<5;ship++){
+    const f=new Flight(level,0,ship)
+    for(let i=0;i<7200&&!f.done;i++){
+      if(i%6===0)pilot(f)
+      f.tick(1/120)
+    }
+    assert(f.win&&f.place===1&&f.done)
+    assert.equal(f.stars,3)
+    assert.equal(f.bonus,140+level*20)
+  }
+  const slow=new Flight(level,0,0)
+  slow.rival.d=slow.length+2
+  slow.finish(true)
+  assert(slow.outpaced&&!slow.win)
+  assert.equal(slow.bonus,0)
+}
+const danger=new Flight(0,0,0)
+danger.resolve({kind:'convoy',x:1})
+assert.equal(danger.lives,2)
+danger.immune=0
+danger.boost=1
+danger.resolve({kind:'rift',x:0})
+assert.equal(danger.lives,1)
+danger.immune=0
+danger.height=.55
+danger.resolve({kind:'rift',x:0})
+assert.equal(danger.lives,1)
+for(const ship of [3,4]){
+  const ufo=new Flight(0,0,ship)
+  ufo.impact({kind:'wall'})
+  assert(!ufo.shield&&ufo.lives===3)
+  ufo.immune=0
+  ufo.impact({kind:'wall'})
+  assert.equal(ufo.lives,2)
+  ufo.recharge(.5)
+  assert.equal(ufo.charge,ship===3?.5:.675)
+}
+console.log('All 20 ship/course combinations, podium rules, hazards and UFO shields verified')

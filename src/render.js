@@ -1,3 +1,4 @@
+import { trafficModel } from './vehicles.js'
 import { worlds } from './data.js'
 import { drawShip, fleet, haze } from './craft.js'
 import { clamp, laneAt, transitDuration } from './race.js'
@@ -333,42 +334,6 @@ function district(c,v){
   c.globalAlpha=1
 }
 
-// Hover coupes. The body is a bevelled volume with a glazed canopy,
-// independent thrusters and a light trail aligned with its velocity.
-function coupe(c,x,y,size,angle,color,front,profile,tail=0){
-  const lamps=front?'#b8faff':'#ff405f'
-  c.save()
-  c.translate(x,y);c.rotate(angle);c.scale(size,size)
-  const trail=gradient(c,0,0,profile?-3:tail,profile?0:front?-.31:.42,lamps+'c0',lamps+'00')
-  if(profile){
-    solid(c,trail,[[-.55,0],[-3,-.03],[-3,.07],[-.55,.085]])
-    solid(c,'#08132f',[[-.53,-.05],[-.25,-.24],[.14,-.24],[.45,-.04]],color,.025)
-    solid(c,color,[[-.77,-.09],[.43,-.075],[.79,.02],[.64,.12],[-.61,.14]])
-    solid(c,'#081227',[[-.69,.03],[.7,.04],[.48,.19],[-.53,.19]])
-    line(c,white,.03,[.42,-.034],[.76,.018])
-    line(c,'#ff3159',.065,[-.76,-.04],[-.59,-.02])
-    for(const k of [-.45,.43])line(c,'#76edff',.04,[k-.12,.17],[k+.12,.17])
-  }else{
-    for(const k of [-1,1]){
-      solid(c,trail,[[k*.34,0],[k*.55,0],[k*.59+tail,front?-.31:.42],[k*.47+tail,front?-.31:.42]])
-    }
-    solid(c,'#061029',[[-.6,.01],[-.34,-.29],[.34,-.29],[.6,.01],[.45,.24],[-.45,.24]],color,.026)
-    solid(c,'#34619a',[[-.4,-.08],[-.28,-.24],[.27,-.24],[.4,-.08]])
-    line(c,'#a2e8ff',.018,[-.27,-.203],[.11,-.203])
-    solid(c,'#071125',[[-.71,.13],[-.59,-.05],[.59,-.05],[.71,.13],[.45,.24],[-.45,.24]])
-    solid(c,color,[[-.59,-.095],[.59,-.095],[.53,.07],[0,.13],[-.53,.07]])
-    for(const k of [-1,1]){
-      line(c,color,.04,[.65*k,.08],[.53*k,.12],[.50*k,.21])
-      line(c,'#9bbed6',.018,[.19*k,.16],[.09*k,.16])
-      line(c,lamps,.075,[.56*k,-.02],[.24*k,.024])
-      line(c,white,.022,[.54*k,-.025],[.32*k,.012])
-      line(c,'#76f8ff',.036,[.45*k,.2],[.21*k,.2])
-    }
-  }
-  c.restore()
-  if(size>9)haze(c,x,y,size*.93,lamps,.4,.24)
-}
-
 function traffic(c,v){
   const {d,time,slice,w,h,palette:P}=v
   const cars=[]
@@ -386,7 +351,9 @@ function traffic(c,v){
       const x=s.cx+side*(2.45+lane*.57+.45*n01(id+1))*s.scale
       const altitude=[.55,1.05,3.8,4.6,-1.1,-.8][lane]+.25*sin(time+i)
       const y=s.cy-altitude*s.scale
-      cars.push({x,y,z,size:s.scale*.65,tail:side*(front?-1:1)*1.58,angle:s.angle*.6,color:[P.light,'#ffd28c','#ff779e','#e6eeff'][abs(id)%4],front})
+      cars.push({x,y,z,size:s.scale*.91,front,variant:abs(id)%2,
+        yaw:(front?PI:0)+side*min(.92,3.8/(z+4.4)),pitch:clamp((y-h*.4)/h,-.4,.46),
+        bank:s.angle*.6+.09*sin(time+id)})
     }
   }
   // High cross traffic passes over the track, never through the racing lanes.
@@ -397,20 +364,24 @@ function traffic(c,v){
     for(let j=0;j<4;j++){
       const x=s.cx+dir*((time*6.5+j*11+n01(i+j)*5)%44-22)*s.scale
       const y=s.cy-(4.8+n01(i)*4+j*.27)*s.scale
-      cars.push({x,y,z,size:s.scale*.82,angle:dir===1?-.06:PI+.06,color:j%2?'#ffbf6b':P.light,profile:true})
+      cars.push({x,y,z,size:s.scale*1.14,yaw:dir*PI*.48,pitch:-.29,bank:.11*sin(i+time),variant:j%2,dir})
     }
   }
   for(const car of cars.sort((a,b)=>b.z-a.z)){
-    const {x,y,z,size,angle,color,front,profile}=car
-    if(x< -size*3||x>w+size*3||y< -size||y>h+size)continue
+    const {x,y,z,size,yaw,pitch,bank,variant,dir,front}=car
+    if(x< -size*2||x>w+size*2||y< -size||y>h+size)continue
     c.globalAlpha=clamp((98-z)/50,0,1)
-    if(size<7){
+    if(size<9){
       line(c,front?'#cfecff':'#ffb18e',max(1,size*.19),[x-size*.55,y],[x+size*.55,y])
-    }else if(profile&&angle>PI){
-      c.save();c.translate(x,y);c.scale(-1,1)
-      coupe(c,0,0,size,-.06,color,front,true)
-      c.restore()
-    }else coupe(c,x,y,size,angle,color,front,profile,car.tail)
+      continue
+    }
+    const glow=front?'#e4faff':variant?P.light:'#ff5973'
+    const dx=dir?-dir*size*2:(x-w*.5)*.24*(front?-1:1)
+    const dy=dir?0:(y-h*.38)*.25*(front?-1:1)
+    const trail=gradient(c,x,y,x+dx,y+dy,glow+'af',glow+'00')
+    line(c,trail,size*.058,[x,y],[x+dx,y+dy])
+    haze(c,x,y,size*.9,glow,.34,.34)
+    trafficModel(c,v.level,x,y,size,yaw,pitch,bank,variant)
   }
   c.globalAlpha=1
 }
@@ -611,6 +582,66 @@ function pulse(c,sl,o,z,slice,t){
   }
 }
 
+// Approaching traffic moves faster than road furniture. Its collision
+// plane and the warning projected on the road meet at the same instant.
+function convoy(c,v,o,z){
+  const sl=v.slice(z*1.31)
+  const r=sl.scale
+  const warn=clamp((37-z)/19,0,1)
+  for(const lane of [-1,0,1]){
+    const clear=o.x===lane
+    if(z>0&&warn>0){
+      const near=v.slice(max(0,z*1.31-9)),far=v.slice(z*1.31+.8)
+      const tint=clear?'#51fff0':'#ff2447'
+      c.save()
+      c.globalAlpha*=warn
+      const light=gradient(c,...near.at(lane),...far.at(lane),tint+'00',tint+'42',tint+'ad')
+      solid(c,light,[near.at(lane-.42),far.at(lane-.42),far.at(lane+.42),near.at(lane+.42)])
+      for(const side of [-.42,.42])line(c,tint+'c4',max(1,r*.015),near.at(lane+side),far.at(lane+side))
+      if(clear){
+        const q=v.slice(max(0,z*1.31-2))
+        line(c,'#90fff6',r*.042,q.at(lane-.26),q.at(lane,.17),q.at(lane+.26))
+      }
+      c.restore()
+    }
+    if(clear)continue
+    const [x,y]=sl.at(lane,.38+.045*sin(v.time*4+lane))
+    if(x<-r||x>v.w+r||y>v.h+r)continue
+    haze(c,x,y,r*.84,'#ff1541',.84,.5)
+    trafficModel(c,v.level,x,y,r*.79,PI+lane*.13,.26,sl.angle+.07*sin(v.time*2),0)
+    for(const k of [-1,1]){
+      const [u,b]=sl.at(lane+k*.28,.36)
+      haze(c,u,b,r*.26,'#ff1038',.93,.44)
+      line(c,'#ff9e9b',r*.032,[u-r*.067,b],[u+r*.067,b])
+    }
+    line(c,'#ff375b',max(1.5,r*.045),sl.at(lane-.19,.94),sl.at(lane,.77),sl.at(lane+.19,.94))
+  }
+}
+
+function rift(c,v,z){
+  const A=v.slice(z-1.42),B=v.slice(z+1.42)
+  const r=A.scale,sl=v.slice(z)
+  const edge='#ff7923'
+  solid(c,'#010313',[A.at(-1.61),A.at(1.61),B.at(1.61),B.at(-1.61)])
+  for(const s of [A,B]){
+    line(c,edge,max(1.4,r*.062),s.at(-1.58),s.at(1.58))
+    line(c,'#fff5b4',max(1,r*.018),s.at(-1.58),s.at(1.58))
+    for(let i=-6;i<6;i++)line(c,'#ff924d',r*.055,s.at(i*.25),s.at(i*.25+.12,.075))
+  }
+  for(const lane of [-1,0,1]){
+    const alt=.48+.08*sin(v.time*7)
+    haze(c,...sl.at(lane,.22),r*.72,edge,.57,.45)
+    for(const u of [alt,alt+.18]){
+      line(c,'#fff7c0',r*.066,sl.at(lane-.21,u),sl.at(lane,u+.17),sl.at(lane+.21,u))
+    }
+    for(let k=0;k<4;k++){
+      const a=lane+.68*(n01(k+lane*16)-.5)
+      const y=(n01(k*9+lane)+v.time*.74)%1
+      line(c,'#ffb560',r*.019,sl.at(a,y*.37),sl.at(a,y*.37+.067))
+    }
+  }
+}
+
 function drawItems(c,flight,v){
   const {slice,d,time,palette}=v
   let rival=flight.rival
@@ -624,6 +655,8 @@ function drawItems(c,flight,v){
     c.globalAlpha=clamp((125-z)/87,0,1)
     if(o.kind==='gem')gem(c,sl,o,time)
     else if(o.kind==='wall'||o.kind==='fork'||o.kind==='slide')wall(c,sl,laneAt(o,d),o.kind==='slide',time)
+    else if(o.kind==='convoy')convoy(c,v,o,z)
+    else if(o.kind==='rift')rift(c,v,z)
     else if(o.kind==='bar')bar(c,sl,time)
     else if(o.kind==='pad')pad(c,slice,z,o.x)
     else if(o.kind==='pulse')pulse(c,sl,o,z,slice,time)
@@ -632,6 +665,14 @@ function drawItems(c,flight,v){
   }
   c.globalAlpha=1
   if(rival)drawRival()
+  for(let i=flight.next-1;i>=0&&flight.events[i].z>d-1.88;i--){
+    const o=flight.events[i]
+    if(o.kind==='convoy'){
+      c.globalAlpha=clamp(1+(o.z-d)/1.88,0,1)
+      convoy(c,v,o,o.z-d)
+      c.globalAlpha=1
+    }
+  }
 }
 
 function opponent(c,r,v,ship,drafting){
@@ -651,8 +692,8 @@ function opponent(c,r,v,ship,drafting){
       line(c,'#ffcc6d99',1.8,...pts)
     }
   }
-  drawShip(c,{id:(ship+1)%3,x,y,size:sl.scale*.81,bank:r.bank-sl.angle,
-    yaw:-r.bank*.29,time:v.time,jet:.74,boost:r.speed>15?.38:0})
+  haze(c,x,y,sl.scale*.84,'#ffb23a',.51,.3)
+  trafficModel(c,v.level,x,y,sl.scale*.86,-r.bank*.29+v.yaw*.19,.39,r.bank-sl.angle,0)
   const dy=y-sl.scale*.52
   solid(c,'#ffd267',[[x-6,dy-4],[x+6,dy-4],[x,dy+1]])
   c.restore()
@@ -734,7 +775,7 @@ export function createScene(canvas){
     frames++
     elapsed+=dt
     if(elapsed<1.6)return
-    if(frames/elapsed<46){
+    if(frames/elapsed<(quality===1?52:45)){
       quality=max(.72,quality*.84)
       resize()
     }
@@ -749,7 +790,7 @@ export function createScene(canvas){
     previous=null
   }
   function burst(type){
-    if(!painted||!['gem','hit','boost','break','repair','flux','crash','vault','pad','pass','trick'].includes(type))return
+    if(!painted||!['gem','hit','boost','break','repair','flux','crash','vault','pad','pass','trick','shield'].includes(type))return
     const {x,y,size}=painted
     const hue=({trick:yellow,break:'#ff5669',gem:yellow,hit:red,crash:red,repair:'#42ff95'})[type]||'#7ffaff'
     const count=type==='gem'?9:type==='crash'?80:30
@@ -762,7 +803,7 @@ export function createScene(canvas){
     const menu=!flight
     if(!menu&&!flight.finished)adaptResolution(dt)
     c.setTransform(pixel,0,0,pixel,0,0)
-    if(menu&&now-lastDraw<1/35&&previous===viewport.level)return
+    if(menu&&now-lastDraw<1/65&&previous===viewport.level)return
     previous=viewport.level;lastDraw=now
     const portrait=w/h<.91
     const {level:source,ship}=menu?viewport:flight
@@ -809,8 +850,13 @@ export function createScene(canvas){
     painted={x:X,y:Y,size}
     haze(c,base[0],base[1],size*.72,'#000317',.95,.27)
     haze(c,base[0],base[1]+size*.08,size*.54,fleet[ship].light,.48,.26)
-    if(!flight?.finished||flight.win){
+    if(!flight?.finished||flight.win||flight.outpaced){
       drawShip(c,{id:ship,x:X,y:Y,size,bank,yaw,time:clock,boost:warp,jet:menu?.67:1,elevation:menu?.5:.418+flight.height*.11-launch*.24-warp*.068,invincible:flight?.immune})
+    }
+    if(flight?.shield){
+      const radius=size*.77
+      arc(c,X,Y,radius,clock,clock+1.29,1.4,'#a8fffebd')
+      arc(c,X,Y,radius,clock+PI,clock+PI+1.29,1.4,'#a8fffebd')
     }
     if(warp>.01){
       haze(c,X,Y+size*.22,size*1.05,'#33dfff',.25*warp,.47)

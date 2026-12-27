@@ -179,3 +179,26 @@ h3{margin:22px 0 7px;font-size:20px;letter-spacing:-.05em;font-weight:540}
 .track{position:relative}
 #opponent{position:absolute;top:50%;width:7px;height:7px;background:#ffca59;box-shadow:0 0 6px #fb9f24;transform:translate(-50%,-50%) rotate(45deg)}
 #rank.first{color:#ffdc86}
+
+#objective{font-size:13px;font-weight:470;color:#d7eaff;letter-spacing:0}
+#level{white-space:pre}
+#goals,#cost,#medals .gold,#medals small{color:#ffdc81}
+#cost{margin-top:16px;font:600 16px var(--mono)}
+#perk{margin-top:7px}
+#ships button{background:linear-gradient(180deg,#0f243d,#071a33);font-weight:550}
+#ships button[aria-pressed=true]{color:var(--ship);border-color:var(--ship);background:#152638}
+#lives.protected:after{content:'⬡';font-size:17px;color:#72faff;line-height:8px;transform:skewX(18deg)}
+#medals{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;margin-top:18px;font-size:13px;color:#a6bad3}
+#medals small{width:100%;font-size:13px}
+@media(max-width:540px){
+  #ships{gap:4px}
+  #ships button{font-size:clamp(10px,2.85vw,13px);height:36px}
+  #objective{font-size:11px}
+  #medals{font-size:11px;gap:7px}
+  #showcase{height:min(22vh,170px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #objective{font-size:10px}
+  #launch{gap:2.5vh}
+  #medals{margin-top:7px;font-size:11px}
+}

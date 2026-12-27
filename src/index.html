@@ -61,7 +61,7 @@
       <div id="launch">
         <div class="world">
           <button id="prev" class="glass round" aria-label="Предыдущий мир"><svg><use href="#next"/></svg></button>
-          <button id="world" aria-label="Выбрать мир"><span class="micro" id="level"></span><strong id="name"></strong></button>
+          <button id="world" aria-label="Выбрать мир"><span class="micro" id="level"></span><strong id="name"></strong><small id="objective"></small></button>
           <button id="forward" class="glass round" aria-label="Следующий мир"><svg><use href="#next"/></svg></button>
         </div>
         <div class="startrow">
@@ -90,12 +90,12 @@
     </div>
     <dialog id="panel" class="glass">
       <button id="dismiss" class="round glass" aria-label="Закрыть"><svg><use href="#close"/></svg></button>
-      <article id="catalog" hidden><div class="micro">Карта полётов</div><h2>Миры</h2><div class="tiles"></div><p id="worldDesc"></p></article>
+      <article id="catalog" hidden><div class="micro">Карта полётов</div><h2>Миры</h2><div class="tiles"></div><p id="worldDesc"></p><p id="goals"></p></article>
       <article id="info" hidden>
         <div class="micro">Forma / Dimensions</div><h2>Как летать</h2>
-        <p>Летите до портала. Коснитесь левой или правой части экрана, чтобы сменить полосу. Можно свайпать или нажимать ← и →.</p>
+        <p>В «Пути» обгоните соперника до портала. Коснитесь левой или правой части экрана, чтобы сменить полосу. Можно свайпать или нажимать ← и →.</p>
         <ul>
-          <li><svg><use href="#jump"/></svg><span>Прыгайте через низкие лучи свайпом вверх или клавишей ↑. Высокие стены обходите сбоку. Смените полосу на взлёте и пройдите над лучом с бочкой для бонуса.</span></li>
+          <li><svg><use href="#jump"/></svg><span>Прыгайте через низкие лучи свайпом вверх или клавишей ↑. Оранжевые разрывы перепрыгивайте даже на форсаже. Между встречными машинами ищите бирюзовую полосу. Смените полосу на взлёте и пройдите над лучом с бочкой для бонуса.</span></li>
           <li><svg><use href="#boost"/></svg><span>Кристаллы, прыжки через барьеры и полёт за соперником заряжают форсаж. При 100% нажмите молнию или пробел. После разгона привод остывает 2,5 с.</span></li>
           <li><svg><use href="#crystal"/></svg><span>На развилке зелёный плюс чинит корпус, голубая молния даёт до 28% заряда и 350 очков.</span></li>
         </ul>
@@ -107,12 +107,12 @@
         <h2 id="shipname"></h2>
         <canvas id="showcase" aria-label="Модель корабля"></canvas>
         <div id="ships"></div>
-        <h3 id="perk"></h3><p id="perkDesc"></p>
+        <div id="cost"></div><h3 id="perk"></h3><p id="perkDesc"></p>
         <button class="primary" id="equip"></button>
       </article>
       <article id="result" hidden>
         <div id="summary" class="micro"></div><h2 id="outcome"></h2>
-        <p id="stat"></p>
+        <p id="stat"></p><div id="medals" hidden></div>
         <div id="stats">
           <span><b id="finalScore"></b>Очки</span>
           <span><b id="earned"></b>Кристаллы</span>
