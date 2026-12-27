@@ -1,4 +1,4 @@
-import {createGame} from '../game.js'
+import {createGame} from '../src/game.js'
 import assert from 'node:assert/strict'
 const gradient={addColorStop(){}}
 const noop=()=>{}

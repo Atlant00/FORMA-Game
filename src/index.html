@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101c31">
+  <title>Forma — орбитальная аркада</title>
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3.5 9V4h5M15.5 4h5v5m0 6v5h-5m-7 0h-5v-5"/></symbol>
+    <symbol id="collapse" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5m-5 11v-5h5M9 20v-5H4"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+    <symbol id="rotate" viewBox="0 0 28 24"><path d="M13 18C6.5 18 2 15.7 2 12.5c0-3.1 5.2-5.7 12-5.7s12 2.6 12 5.7c0 2.1-2.2 3.8-5.8 4.8M10 15l3 3-3 3"/></symbol>
+  </svg>
+  <main>
+    <div id="sky" aria-hidden="true"></div>
+    <canvas id="dust" aria-hidden="true"></canvas>
+    <div id="tracks" aria-hidden="true">
+      <svg viewBox="0 0 1000 1000" overflow="visible">
+        <ellipse rx="670" ry="206" cx="500" cy="500" transform="rotate(-24 500 500)" />
+        <ellipse rx="834" ry="352" cx="500" cy="500" transform="rotate(-24 500 500)" />
+        <g transform="rotate(-24 500 500)">
+          <circle cx="-98" cy="407" r="3.3"/><circle cx="1003" cy="364" r="3.8"/>
+          <circle cx="259" cy="692" r="3"/><circle cx="730" cy="838" r="3.4"/>
+        </g>
+      </svg>
+    </div>
+    <div id="poster" aria-hidden="true">
+      <div class="satellites"></div>
+      <img class="still" alt="" src="./object0.webp" fetchpriority="high">
+    </div>
+    <canvas id="scene" aria-label="Интерактивная 3D-скульптура"></canvas>
+    <div class="grain"></div>
+    <header>
+      <button class="logo" aria-label="Forma — к началу">
+        <img src="./mark.svg" alt="" width="43" height="44">Forma
+      </button>
+      <nav class="glass" aria-label="Навигация">
+        <button id="gallery" aria-current="page">Игра</button>
+        <button id="collection">Уровни</button>
+        <button id="about">Правила</button>
+      </nav>
+      <div class="actions">
+        <button id="sound" class="round glass" aria-label="Включить звук" aria-pressed="false" title="Включить звук"><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+        <button id="full" class="round glass" aria-label="Полный экран" title="Полный экран"><svg><use href="#expand"/></svg></button>
+        <button id="menu" class="round glass" aria-label="Меню"><svg><path d="M3 9h18M3 15h18"/></svg></button>
+      </div>
+    </header>
+    <section class="intro">
+      <div class="kicker"><span class="dot"></span><span id="level">Уровень 01</span></div>
+      <div class="copy" aria-live="polite">
+        <h1>Orbit</h1>
+        <p id="subtitle"></p>
+      </div>
+      <button id="inspect" class="pill">Начать игру <svg viewBox="0 0 24 24" style="transform:none;fill:currentColor;stroke:none"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/></svg></button>
+    </section>
+    <footer>
+      <div class="controls">
+        <button class="round glass" id="prev" aria-label="Предыдущий уровень"><svg><use href="#next"/></svg></button>
+        <button class="round glass" id="forward" aria-label="Следующий уровень"><svg><use href="#next"/></svg></button>
+        <div class="counter"><span id="num">01</span><div class="progress"><div></div></div><span>04</span></div>
+      </div>
+      <span class="hint"><svg><use href="#rotate"/></svg>Тяните, чтобы вращать</span>
+      <div class="thumbs" role="group" aria-label="Выбрать уровень"></div>
+    </footer>
+    <section id="arena" hidden>
+      <canvas id="game" aria-label="Игровая орбита"></canvas>
+      <div id="hud">
+        <div><div class="kicker" id="stage"></div><div id="lives"></div></div>
+        <div id="score"><strong>0</strong><small> / 8</small></div>
+        <button id="pause" class="round glass" aria-label="Пауза"><svg viewBox="0 0 24 24" style="stroke-width:3"><path d="M8 5v14M16 5v14"/></svg></button>
+      </div>
+      <div id="instruction">Двигайте щит по орбите</div>
+      <div id="result" hidden><div class="glass card">
+        <div id="summary" class="kicker"></div>
+        <h2 id="outcome"></h2>
+        <p id="stat"></p>
+        <button class="pill" id="again"></button>
+        <button id="home">К выбору уровня</button>
+      </div></div>
+    </section>
+    <dialog id="panel" class="glass">
+      <button id="dismiss" class="round glass" aria-label="Закрыть"><svg><use href="#close"/></svg></button>
+      <article id="catalog" hidden><div class="kicker">Forma / 01 — 04</div><h2>Уровни</h2><div class="tiles"></div></article>
+      <article id="info" hidden><div class="kicker">Правила</div><h2>Как играть</h2>
+        <p>Проведите пальцем или мышью вокруг ядра. Светлая дуга на орбите — ваш щит. На клавиатуре управляйте им стрелками ← и →.</p>
+        <p>Ловите голубые искры и пропускайте красные осколки. Пропущенная искра или столкновение с осколком стоит одной из трёх жизней. Соберите нужное число искр, чтобы пройти уровень.</p>
+        <p>Четыре искры подряд возвращают одну потерянную жизнь. Пробел ставит игру на паузу.</p>
+        <button class="pill" id="exploreAll">Играть <svg><use href="#next"/></svg></button>
+      </article>
+      <article id="mobileNav" hidden><button data-page="gallery">Игра</button><button data-page="collection">Уровни</button><button data-page="about">Правила</button></article>
+    </dialog>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

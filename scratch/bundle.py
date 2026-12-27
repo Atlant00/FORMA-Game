@@ -1,4 +1,4 @@
-"""Run after npm run build to pack the gallery into a single offline file."""
+"""Run after npm run build to pack the game into a single offline file."""
 from pathlib import Path
 import base64
 import json
@@ -59,4 +59,5 @@ assert html.count('data:image/webp;base64,') == len(list(dist.glob('*.webp')))
 assert html.count('data:font/woff2;base64,') == len(list((dist / 'assets').glob('*.woff2')))
 output = root / 'Forma.html'
 output.write_text(html, encoding='utf-8')
+(root / 'index.html').write_bytes(output.read_bytes())
 print(f'{output} — {output.stat().st_size:,} bytes')
