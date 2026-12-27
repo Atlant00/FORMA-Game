@@ -3,97 +3,129 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101c31">
-  <title>Forma — орбитальная аркада</title>
+  <meta name="theme-color" content="#061129">
+  <meta name="description" content="Гонка по орбитальным трассам. Четыре мира, три корабля и один прыжок за горизонт.">
+  <title>FORMA — Dimensions</title>
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3.5 9V4h5M15.5 4h5v5m0 6v5h-5m-7 0h-5v-5"/></symbol>
     <symbol id="collapse" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5m-5 11v-5h5M9 20v-5H4"/></symbol>
-    <symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
-    <symbol id="rotate" viewBox="0 0 28 24"><path d="M13 18C6.5 18 2 15.7 2 12.5c0-3.1 5.2-5.7 12-5.7s12 2.6 12 5.7c0 2.1-2.2 3.8-5.8 4.8M10 15l3 3-3 3"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M12 2 2 21l10-4 10 4Z M12 2v15"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><path d="M7.5 8a4.5 4.5 0 1 1 7 3.5C13 12.5 12 13 12 15M12 19.5v.1" stroke-width="2.3"/></symbol>
+    <symbol id="sound-on" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9q2 3 0 6M19 6q5 6 0 12"/></symbol>
+    <symbol id="sound-off" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="crystal" viewBox="0 0 24 24" stroke="none"><path fill="#ffe078" d="M12 0l9 12-9 12-9-12z"/><path fill="#fffadc" d="M12 0l9 12-9-2z"/><path fill="#ffa826" d="m3 12 9 12V10z"/><path d="m21 12-9 12V10z" fill="#ffca3c"/></symbol>
+    <symbol id="jump" viewBox="0 0 24 24"><path d="M12 17V3M5 10l7-7 7 7M4 21h16" stroke-width="2"/></symbol>
+    <symbol id="boost" viewBox="0 0 24 24"><path d="M14 1 3 14h8l-1 9 11-13h-8Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="retry" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="quit" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v11h-7v-8h-4v8H3Z"/></symbol>
+    <symbol id="pause-sign" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
   </svg>
   <main>
-    <div id="sky" aria-hidden="true"></div>
-    <canvas id="dust" aria-hidden="true"></canvas>
-    <div id="tracks" aria-hidden="true">
-      <svg viewBox="0 0 1000 1000" overflow="visible">
-        <ellipse rx="670" ry="206" cx="500" cy="500" transform="rotate(-24 500 500)" />
-        <ellipse rx="834" ry="352" cx="500" cy="500" transform="rotate(-24 500 500)" />
-        <g transform="rotate(-24 500 500)">
-          <circle cx="-98" cy="407" r="3.3"/><circle cx="1003" cy="364" r="3.8"/>
-          <circle cx="259" cy="692" r="3"/><circle cx="730" cy="838" r="3.4"/>
-        </g>
-      </svg>
+    <canvas id="flight" aria-label="Полёт над орбитальной трассой"></canvas>
+    <div id="menu">
+      <header>
+        <img class="logo" src="./mark.svg" alt="" width="43" height="44">
+        <nav class="glass" aria-label="Режим полёта">
+          <button data-mode="0" aria-pressed="true">Путь</button>
+          <button data-mode="1">Бесконечность</button>
+          <button data-mode="2">Дзен</button>
+        </nav>
+        <div class="actions">
+          <button id="bank" class="glass" aria-label="Кристаллы и ангар"><svg><use href="#crystal"/></svg><span>0</span></button>
+          <button id="about" class="round glass" aria-label="Как играть"><svg><use href="#help"/></svg></button>
+          <button class="round glass sound" aria-label="Включить звук"><svg><use href="#sound-off"/></svg></button>
+          <button id="full" class="round glass" aria-label="Полный экран"><svg><use href="#expand"/></svg></button>
+        </div>
+      </header>
+      <section id="title">
+        <h1 aria-label="Forma Dimensions">
+          <svg viewBox="0 0 507 79" fill="currentColor" aria-hidden="true">
+            <g transform="translate(15 1) skewX(-11)" fill-rule="evenodd">
+              <path d="M0 76V0h87L76 17H22v14h51L63 47H22v29Z"/>
+              <path d="M107 0h52q20 0 20 20v36q0 20-20 20h-52q-20 0-20-20V20q0-20 20-20m9 17q-7 0-7 7v28q0 7 7 7h34q7 0 7-7V24q0-7-7-7Z"/>
+              <path d="M190 76V0h70q20 0 20 19v13q0 16-17 18l22 26h-27l-27-33 5-7h14q9 0 9-7v-5q0-7-9-7h-38v59Z"/>
+              <path d="M293 76V0h22l28 36 28-36h22v76h-21V31l-29 36-29-36v45Z"/>
+              <path d="M399 76 435 0h24l36 76h-24l-24-54-16 37h21l8 17Z"/>
+            </g>
+          </svg>
+          <span>Dimensions</span>
+        </h1>
+      </section>
+      <div id="launch">
+        <div class="world">
+          <button id="prev" class="glass round" aria-label="Предыдущий мир"><svg><use href="#next"/></svg></button>
+          <button id="world" aria-label="Выбрать мир"><span class="micro" id="level"></span><strong id="name"></strong></button>
+          <button id="forward" class="glass round" aria-label="Следующий мир"><svg><use href="#next"/></svg></button>
+        </div>
+        <div class="startrow">
+          <button id="inspect" class="primary">В полёт <svg><use href="#play"/></svg></button>
+          <button id="garage" class="secondary glass"><svg><use href="#plane"/></svg>Ангар</button>
+        </div>
+      </div>
+      <div id="records" class="micro"></div>
     </div>
-    <div id="poster" aria-hidden="true">
-      <div class="satellites"></div>
-      <img class="still" alt="" src="./object0.webp" fetchpriority="high">
-    </div>
-    <canvas id="scene" aria-label="Интерактивная 3D-скульптура"></canvas>
-    <div class="grain"></div>
-    <header>
-      <button class="logo" aria-label="Forma — к началу">
-        <img src="./mark.svg" alt="" width="43" height="44">Forma
-      </button>
-      <nav class="glass" aria-label="Навигация">
-        <button id="gallery" aria-current="page">Игра</button>
-        <button id="collection">Уровни</button>
-        <button id="about">Правила</button>
-      </nav>
-      <div class="actions">
-        <button id="sound" class="round glass" aria-label="Включить звук" aria-pressed="false" title="Включить звук"><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
-        <button id="full" class="round glass" aria-label="Полный экран" title="Полный экран"><svg><use href="#expand"/></svg></button>
-        <button id="menu" class="round glass" aria-label="Меню"><svg><path d="M3 9h18M3 15h18"/></svg></button>
-      </div>
-    </header>
-    <section class="intro">
-      <div class="kicker"><span class="dot"></span><span id="level">Уровень 01</span></div>
-      <div class="copy" aria-live="polite">
-        <h1>Orbit</h1>
-        <p id="subtitle"></p>
-      </div>
-      <button id="inspect" class="pill">Начать игру <svg viewBox="0 0 24 24" style="transform:none;fill:currentColor;stroke:none"><path d="M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z"/></svg></button>
-    </section>
-    <footer>
-      <div class="controls">
-        <button class="round glass" id="prev" aria-label="Предыдущий уровень"><svg><use href="#next"/></svg></button>
-        <button class="round glass" id="forward" aria-label="Следующий уровень"><svg><use href="#next"/></svg></button>
-        <div class="counter"><span id="num">01</span><div class="progress"><div></div></div><span>04</span></div>
-      </div>
-      <span class="hint"><svg><use href="#rotate"/></svg>Тяните, чтобы вращать</span>
-      <div class="thumbs" role="group" aria-label="Выбрать уровень"></div>
-    </footer>
-    <section id="arena" hidden>
-      <canvas id="game" aria-label="Игровая орбита"></canvas>
+    <div id="arena" hidden>
       <div id="hud">
-        <div><div class="kicker" id="stage"></div><div id="lives"></div></div>
-        <div id="score"><strong>0</strong><small> / 8</small></div>
-        <button id="pause" class="round glass" aria-label="Пауза"><svg viewBox="0 0 24 24" style="stroke-width:3"><path d="M8 5v14M16 5v14"/></svg></button>
+        <div id="status">
+          <div class="micro" id="stage"></div>
+          <div id="lives" aria-label="Прочность"><i></i><i></i><i></i></div>
+        </div>
+        <div class="distance"><div class="micro" id="meters"></div><div class="track"><i></i></div></div>
+        <div id="points"><b id="score">0</b><span><svg><use href="#crystal"/></svg><span id="gemCount">0</span><em id="combo"></em></span></div>
+        <button id="pause" class="round glass" aria-label="Пауза"><svg><use href="#pause-sign"/></svg></button>
       </div>
-      <div id="instruction">Двигайте щит по орбите</div>
-      <div id="result" hidden><div class="glass card">
-        <div id="summary" class="kicker"></div>
-        <h2 id="outcome"></h2>
-        <p id="stat"></p>
-        <button class="pill" id="again"></button>
-        <button id="home">К выбору уровня</button>
-      </div></div>
-    </section>
+      <div id="message" aria-live="polite"></div>
+      <div id="notice"></div>
+      <div id="instruments">
+        <button id="burn" aria-label="Форсаж"><span><svg><use href="#boost"/></svg></span><b>Форсаж</b></button>
+        <div id="speed"><b>0</b><span class="micro">км/ч</span></div>
+        <button id="hop" aria-label="Прыжок"><span><svg><use href="#jump"/></svg></span><b>Прыжок</b></button>
+      </div>
+    </div>
     <dialog id="panel" class="glass">
       <button id="dismiss" class="round glass" aria-label="Закрыть"><svg><use href="#close"/></svg></button>
-      <article id="catalog" hidden><div class="kicker">Forma / 01 — 04</div><h2>Уровни</h2><div class="tiles"></div></article>
-      <article id="info" hidden><div class="kicker">Правила</div><h2>Как играть</h2>
-        <p>Проведите пальцем или мышью вокруг ядра. Светлая дуга на орбите — ваш щит. На клавиатуре управляйте им стрелками ← и →.</p>
-        <p>Ловите голубые искры и пропускайте красные осколки. Пропущенная искра или столкновение с осколком стоит одной из трёх жизней. Соберите нужное число искр, чтобы пройти уровень.</p>
-        <p>Четыре искры подряд возвращают одну потерянную жизнь. Пробел ставит игру на паузу.</p>
-        <button class="pill" id="exploreAll">Играть <svg><use href="#next"/></svg></button>
+      <article id="catalog" hidden><div class="micro">Карта полётов</div><h2>Миры</h2><div class="tiles"></div><p id="worldDesc"></p></article>
+      <article id="info" hidden>
+        <div class="micro">Forma / Dimensions</div><h2>Как летать</h2>
+        <p>Летите до портала. Коснитесь левой или правой части экрана, чтобы сменить полосу. Можно свайпать или нажимать ← и →.</p>
+        <ul>
+          <li><svg><use href="#jump"/></svg><span>Прыгайте через низкие лучи свайпом вверх или клавишей ↑. Высокие стены обходите сбоку.</span></li>
+          <li><svg><use href="#boost"/></svg><span>Кристаллы заряжают форсаж. Нажмите молнию или пробел, чтобы пробить преграды.</span></li>
+          <li><svg><use href="#crystal"/></svg><span>На развилке зелёный плюс чинит корпус, голубая молния даёт заряд и 350 очков.</span></li>
+        </ul>
+        <p id="modeDesc"></p>
+        <button id="learnPlay" class="primary">В полёт <svg><use href="#play"/></svg></button>
       </article>
-      <article id="mobileNav" hidden><button data-page="gallery">Игра</button><button data-page="collection">Уровни</button><button data-page="about">Правила</button></article>
+      <article id="hangar" hidden>
+        <div class="micro">Ангар <span id="wallet"></span></div>
+        <h2 id="shipname"></h2>
+        <canvas id="showcase" aria-label="Модель корабля"></canvas>
+        <div id="ships"></div>
+        <h3 id="perk"></h3><p id="perkDesc"></p>
+        <button class="primary" id="equip"></button>
+      </article>
+      <article id="result" hidden>
+        <div id="summary" class="micro"></div><h2 id="outcome"></h2>
+        <p id="stat"></p>
+        <div id="stats">
+          <span><b id="finalScore"></b>Очки</span>
+          <span><b id="earned"></b>Кристаллы</span>
+          <span><b id="streak"></b>Серия</span>
+        </div>
+        <button class="primary" id="again"></button>
+        <div class="secondaryRow">
+          <button id="home" class="round glass" aria-label="В меню"><svg><use href="#quit"/></svg></button>
+          <button id="restart" class="round glass" aria-label="Заново"><svg><use href="#retry"/></svg></button>
+          <button class="round glass sound" aria-label="Включить звук"><svg><use href="#sound-off"/></svg></button>
+        </div>
+      </article>
     </dialog>
   </main>
   <script type="module" src="./main.js"></script>

@@ -1,11 +1,13 @@
 {
   "name": "forma",
-  "version": "1.0.0",
-  "description": "",
+  "version": "2.0.0",
+  "description": "FORMA Dimensions — космическая гонка",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node scratch/cycle.mjs",
+    "pages": "vite build && python3 scratch/bundle.py"
   },
   "keywords": [],
   "author": "",
@@ -14,7 +16,6 @@
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource/ibm-plex-mono": "^6.0.1",
-    "three": "^0.179.1",
     "vite": "^7.3.8"
   }
 }
