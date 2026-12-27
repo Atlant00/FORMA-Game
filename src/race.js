@@ -91,12 +91,13 @@ export class Flight{
     this.sectorTime=0
     this.d=0
     this.next=0
+    this.place=0
     // A non-contact opponent follows the same gates and jumps as the player.
     this.rival=this.mode===2?null:{d:6,x:-1,target:-1,next:0,speed:0,height:0,bank:0}
     this.drafting=false
   }
   get boostDuration(){return this.ship===2?3.3:2.2}
-  get ready(){return this.boost<=0&&this.cooldown<=0&&this.charge>=.999}
+  get ready(){return !this.finished&&this.boost<=0&&this.cooldown<=0&&this.charge>=1}
   recharge(amount){
     if(!this.boost&&!this.cooldown)this.charge=Math.min(1,this.charge+amount)
   }
@@ -127,7 +128,7 @@ export class Flight{
     const sprint=Math.sin(this.sectorTime*1.1+this.level)>.75
     r.speed=smooth(r.speed,base*(sprint?1.23:.99)-clamp(gap*.09,-2,2),3,dt)
     r.d+=r.speed*dt
-    if(!r.passed&&r.d<this.d){
+    if(!r.passed&&r.d<this.d&&r.d<this.length){
       r.passed=true
       this.points+=300
       this.emit('pass')
@@ -137,7 +138,8 @@ export class Flight{
   get multiplier(){return Math.min(5,1+Math.floor(this.combo/6))}
   get progress(){return Math.min(1,this.d/this.length)}
   command(action){
-    if(this.done||this.finished)return
+    if(this.done||(this.finished&&(!this.win||this.mode===0)))return
+    if(this.finished&&action!=='left'&&action!=='right')return
     if(action==='left'||action==='right'){
       const direction=action==='left'?-1:1
       const next=clamp(this.target+direction,-1,1)
@@ -218,6 +220,7 @@ export class Flight{
     this.win=win
     if(win){
       this.drafting=false
+      this.target=0
       this.place=this.rival?(this.rival.d<this.length?1:2):0
       this.points+=this.lives*300+(this.place===1?1000:0)
       const next=(this.level+1)%4
@@ -226,6 +229,17 @@ export class Flight{
       if(this.boost>0)this.cooldown=2.5
     }
     this.emit(win?'win':'crash')
+  }
+  steer(dt){
+    // Closed-form critically damped steering keeps velocity continuous
+    // even when a second input reverses an unfinished lane change.
+    const delta=this.x-this.target
+    const response=29,decay=Math.exp(-response*dt)
+    const impulse=this.velocity+response*delta
+    this.x=this.target+(delta+impulse*dt)*decay
+    this.velocity=(this.velocity-response*impulse*dt)*decay
+    this.bank=smooth(this.bank,clamp(-this.velocity*.077,-.62,.62),12,dt)
+    this.cameraX=smooth(this.cameraX,this.x,6,dt)
   }
   tick(dt){
     if(this.done||dt<=0)return
@@ -237,11 +251,7 @@ export class Flight{
       this.portal+=dt
       this.speed=smooth(this.speed,this.win?(this.portal<.91?33:this.exitSpeed):0,7,dt)
       if(this.win){
-        this.x=smooth(this.x,0,6,dt)
-        this.target=0
-        this.bank=smooth(this.bank,0,7,dt)
-        this.cameraX=smooth(this.cameraX,0,6,dt)
-        this.velocity=smooth(this.velocity,0,9,dt)
+        this.steer(dt)
         this.height=smooth(this.height,0,7,dt)
         this.jump=this.pad=this.boost=this.landing=this.roll=this.slow=this.immune=0
         this.warp=smooth(this.warp,0,4,dt)
@@ -261,15 +271,7 @@ export class Flight{
       }
       return
     }
-    // Closed-form critically damped steering keeps velocity continuous
-    // even when a second input reverses an unfinished lane change.
-    const delta=this.x-this.target
-    const response=29,decay=Math.exp(-response*dt)
-    const impulse=this.velocity+response*delta
-    this.x=this.target+(delta+impulse*dt)*decay
-    this.velocity=(this.velocity-response*impulse*dt)*decay
-    this.bank=smooth(this.bank,clamp(-this.velocity*.077,-.62,.62),12,dt)
-    this.cameraX=smooth(this.cameraX,this.x,6,dt)
+    this.steer(dt)
     this.landing=Math.max(0,this.landing-dt)
     if(this.jump>0&&this.jump<=dt){
       this.landing=.32

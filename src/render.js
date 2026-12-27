@@ -79,17 +79,45 @@ function projection(view){
   return {slice,unit,near,middle,horizon,yaw,lean,eye}
 }
 
+// Composite the distant districts, atmosphere and planet once at canvas
+// resolution. A pan then costs a single blit, even on a software renderer.
+let panorama
 function drawSky(c,view){
-  const {w,h,level,middle,horizon,yaw,menu,x,time,portrait}=view
+  const {w,h,level,middle,horizon,yaw,menu,x,time,portrait,pixel}=view
   const image=sky[level],p=worlds[level]
-  c.fillStyle=p.deep;c.fillRect(0,0,w,h)
+  if(!image.naturalWidth){
+    c.fillStyle=p.deep;c.fillRect(0,0,w,h)
+    return
+  }
   const iw=max(w*1.17,h*1.52),ih=iw*1440/2048
   const shift=menu&&!portrait?-.06*iw:-.04*iw
   const px=clamp(middle-iw*.5+shift-yaw*iw*.103-x*iw*.009,w-iw,0)
   const py=clamp(horizon-ih*.473+sin(time*.16)*5,h-ih,0)
-  if(image.naturalWidth)c.drawImage(image,px,py,iw,ih)
-  const g=gradient(c,0,horizon*.7,0,h,p.deep+'00',p.deep+'22','#0106168c')
-  c.fillStyle=g;c.fillRect(0,0,w,h)
+  const key=[w,h,level,pixel,menu].join('/')
+  if(panorama?.key!==key){
+    const map=document.createElement('canvas')
+    // Keep only the vertical range that can enter the viewport.
+    const center=h*(menu?(portrait?.34:.426):.374)
+    const top=clamp(center-ih*.473,h-ih,0)
+    const margin=h*.09+8
+    map.width=Math.ceil(iw*pixel)
+    map.height=Math.ceil((h+margin*2)*pixel)
+    const g=map.getContext('2d',{alpha:false})
+    g.scale(pixel,pixel)
+    g.translate(0,margin)
+    g.drawImage(image,0,top,iw,ih)
+    g.fillStyle=gradient(g,0,center*.7,0,h,p.deep+'00',p.deep+'22','#0106168c')
+    g.fillRect(0,0,iw,h+margin)
+    skyline(g,{...view,w:iw,horizon:center})
+    g.fillStyle=gradient(g,0,center-h*.11,0,center+h*.22,p.fog+'00',p.mid+'24',p.deep+'0a','#01051500')
+    g.fillRect(0,center-h*.11,iw,h*.33)
+    panorama={map,key,top,margin}
+  }
+  const {map,top,margin}=panorama
+  c.save()
+  c.setTransform(1,0,0,1,0,0)
+  c.drawImage(map,Math.round(px*pixel),Math.round((py-top-margin)*pixel))
+  c.restore()
 }
 
 function beams(c,v){
@@ -110,6 +138,11 @@ function beams(c,v){
 function ring(c,sl,P,clock,finish=false,menu=false,destination=null){
   const [x,y]=sl.at(0,1.37),r=sl.scale*(finish?1.95:menu?2.16:2.31)
   if(r<6||r>2600)return
+  if(r<28&&!finish){
+    arc(c,x,y,r,0,TAU,r*.17,P.deep)
+    arc(c,x,y,r,0,TAU,1,P.light)
+    return
+  }
   const ink=finish?'#ffeb9c':P.light
   const span=finish?22:14,turn=TAU/span,spin=clock*(finish?.61:.116)
   c.save()
@@ -161,7 +194,7 @@ function ring(c,sl,P,clock,finish=false,menu=false,destination=null){
 // in each world. Only the near districts need per-frame perspective work.
 const skylines=[]
 function skyline(c,v){
-  const {w,h,horizon,level,palette:P,d,yaw}=v
+  const {w,h,horizon,level,palette:P}=v
   if(!skylines[level]){
     const map=document.createElement('canvas')
     map.width=2400;map.height=620
@@ -201,7 +234,7 @@ function skyline(c,v){
     skylines[level]=map
   }
   const span=max(w*1.6,h*2.7),scale=span/2400
-  const x=(w-span)/2-yaw*span*.27+sin(d*.014)*span*.018
+  const x=(w-span)/2
   c.save()
   c.globalAlpha=.72
   c.drawImage(skylines[level],x,horizon-117*scale,span,620*scale)
@@ -257,21 +290,21 @@ function district(c,v){
       if((side>0&&min(a[0],b[0])>w)||(side<0&&max(a[0],b[0])<0)||b[1]>h)continue
       c.globalAlpha=clamp((155-z)/96,0,.94)
       const e=point(A,outer,top),f=point(B,outer,top)
-      const bottom=p=>[p[0],h+10]
+      const bottom=p=>[p[0],min(h+10,p[1]+A.scale*6.2)]
       solid(c,'#060c21',[b,f,bottom(f),bottom(b)])
       solid(c,'#09162e',[a,b,bottom(b),bottom(a)])
       solid(c,'#040c1f',[a,e,bottom(e),bottom(a)])
       solid(c,gradient(c,...a,...b,P.deep,'#253961',P.mid),[a,b,f,e],'#91d5ff78')
       const tint=n01(seed+50)>.25?P.light:'#ffb26b'
       line(c,tint,max(1,A.scale*.042),e,a,b)
-      if(z>65)continue
+      if(z>54)continue
       const floors=min(14,Math.ceil(h/B.scale))
       for(let j=1;j<=floors;j++){
         const y=top-j*.39
         const l=point(A,inner,y),r=point(B,inner,y)
         if(r[1]>h&&l[1]>h)break
         line(c,j%4?P.mid+'79':tint,max(1,B.scale*.075),r,l,point(A,outer,y))
-        if(z<37){
+        if(z<25){
           for(let k=0;k<12;k++){
             const start=inner+.12+k*.54
             if(start+.39>outer||n01(seed+j*113+k)<.52)continue
@@ -371,7 +404,9 @@ function traffic(c,v){
     const {x,y,z,size,angle,color,front,profile}=car
     if(x< -size*3||x>w+size*3||y< -size||y>h+size)continue
     c.globalAlpha=clamp((98-z)/50,0,1)
-    if(profile&&angle>PI){
+    if(size<7){
+      line(c,front?'#cfecff':'#ffb18e',max(1,size*.19),[x-size*.55,y],[x+size*.55,y])
+    }else if(profile&&angle>PI){
       c.save();c.translate(x,y);c.scale(-1,1)
       coupe(c,0,0,size,-.06,color,front,true)
       c.restore()
@@ -381,10 +416,9 @@ function traffic(c,v){
 }
 
 function terrain(c,v){
-  skyline(c,v)
   district(c,v)
   traffic(c,v)
-  const {slice,d,palette:P,w,h,horizon,time,menu,near}=v
+  const {slice,d,palette:P,time,menu,near}=v
   const gap=menu?39:83
   for(let i=floor(d/gap)+2;i>=floor(d/gap)-1;i--){
     const z=i*gap+(menu?6:38)-d
@@ -393,8 +427,6 @@ function terrain(c,v){
     ring(c,slice(z),P,time+i*4,false,menu)
   }
   c.globalAlpha=1
-  const fog=gradient(c,0,horizon-h*.11,0,horizon+h*.22,P.fog+'00',P.mid+'24',P.deep+'0a','#01051500')
-  c.fillStyle=fog;c.fillRect(0,0,w,h)
 }
 
 function road(c,v){
@@ -406,7 +438,11 @@ function road(c,v){
   const sides=[[],[]]
   const segments=[]
   for(let i=last-1;i>=first;i--){
-    const z=max(.12-near,i*gap-d),A=slice(z)
+    const z=max(.12-near,i*gap-d)
+    // Keep fine joints close to the camera. Distant spans are only a
+    // few pixels wide, so join several panels along the same curve.
+    if(z>60&&i%4!==0)continue
+    const A=slice(z)
     sides[0].push(A.at(-1.6));sides[1].push(A.at(1.6))
     segments.push([i,z,A,B])
     B=A
@@ -472,6 +508,10 @@ function road(c,v){
 function gem(c,sl,o,time){
   const x=o.x,[cx,cy]=sl.at(x,(o.high?1.07:.33)+.037*sin(o.z+time*5))
   const r=sl.scale*.137
+  if(r<3.2){
+    solid(c,'#ffce44',[[cx,cy-r],[cx+r,cy],[cx,cy+r],[cx-r,cy]])
+    return
+  }
   haze(c,cx,cy,r*2.7,'#ffb020',.61)
   haze(c,...sl.at(x,.01),r*1.25,'#ffc450',.57,.29)
   const off=sin(o.z*.05+time*3)*r*.48
@@ -488,7 +528,11 @@ function wall(c,sl,x,sliding,time){
   const r=sl.scale
   const pt=(u,v)=>sl.at(u+x,v)
   const w=.477,h=1.16
-  const side=cx>c.canvas.clientWidth*.5?-1:1
+  if(r<13){
+    solid(c,'#a2143e',[pt(-w,0),pt(-w,h),pt(w,h),pt(w,0)],'#ff355c')
+    return
+  }
+  const side=cx>innerWidth*.5?-1:1
   const depth=side*.128
   solid(c,'#591431',[pt(side*w,0),pt(side*w,h-.125),pt(side*w+depth,h*.932),pt(side*w+depth,.135)],'#ff6886',.8)
   solid(c,'#aa2047',[pt(-w+.12,h),pt(-w+.13+depth,h+.085),pt(w-.13+depth,h+.085),pt(w-.12,h)],'#ff5670',.8)
@@ -627,7 +671,7 @@ function transit(c,v,t,from,to){
   if(strength<=0)return
   const reduce=reduced.matches
   const radius=hypot(w,h)*.79
-  const x=w*(.5+(reduce?0:.065*sin(t*4)*strength)),y=h*(.42+.035*strength)
+  const x=w*(.5+(reduce?0:(.065*sin(t*4)-v.cameraX*.046)*strength)),y=h*(.42+.035*strength)
   c.save()
   c.globalAlpha=strength
   const opening=ease((t-.88)/.91)
@@ -683,9 +727,22 @@ function transit(c,v,t,from,to){
 export function createScene(canvas){
   const c=canvas.getContext('2d',{alpha:false})
   let w,h,pixel,previous,painted,lastDraw=0,particles=[]
+  let quality=1,frames=0,elapsed=0
+  function adaptResolution(dt){
+    // Isolated stalls (e.g. returning to the tab) should not resize the canvas.
+    if(dt<=0||dt>=.09||quality<=.72)return
+    frames++
+    elapsed+=dt
+    if(elapsed<1.6)return
+    if(frames/elapsed<46){
+      quality=max(.72,quality*.84)
+      resize()
+    }
+    frames=elapsed=0
+  }
   function resize(){
     w=innerWidth;h=innerHeight
-    pixel=min(devicePixelRatio,2,Math.sqrt(1760000/(w*h)))
+    pixel=min(devicePixelRatio,2,Math.sqrt(1760000/(w*h)))*quality
     canvas.width=Math.round(w*pixel)
     canvas.height=Math.round(h*pixel)
     c.setTransform(pixel,0,0,pixel,0,0)
@@ -703,6 +760,7 @@ export function createScene(canvas){
   }
   function draw(viewport,flight,now,dt){
     const menu=!flight
+    if(!menu&&!flight.finished)adaptResolution(dt)
     c.setTransform(pixel,0,0,pixel,0,0)
     if(menu&&now-lastDraw<1/35&&previous===viewport.level)return
     previous=viewport.level;lastDraw=now
@@ -716,7 +774,7 @@ export function createScene(canvas){
     const x=menu?0:flight.x,warp=menu?0:flight.warp
     const land=menu?0:sin(flight.landing/.32*PI)
     const launch=menu||reduced.matches?0:1-ease(clock/1.25)
-    const v={w,h,level,launch,palette:worlds[level],time:clock,d,x,menu,warp,portrait,
+    const v={w,h,pixel,level,launch,palette:worlds[level],time:clock,d,x,menu,warp,portrait,
       length:incoming?Infinity:flight?.length,cameraX:flight?.cameraX||0,
       pace:menu?0:min(1,flight.speed/17),lift:flight?.height||0,land,
       roll:menu||reduced.matches?0:flight.bank*.058}
@@ -777,6 +835,10 @@ export function createScene(canvas){
     c.restore()
   }
   resize()
-  window.addEventListener('resize',resize)
+  window.addEventListener('resize',()=>{
+    quality=1
+    frames=elapsed=0
+    resize()
+  })
   return {draw,burst,clear(){particles=[]}}
 }
