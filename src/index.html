@@ -76,13 +76,12 @@
         <div id="status">
           <div class="micro" id="stage"></div>
           <div id="lives" aria-label="Прочность"><i></i><i></i><i></i></div>
+          <div id="rank"></div>
         </div>
-        <div class="distance"><div class="micro" id="meters"></div><div class="track"><i></i></div></div>
+        <div class="distance"><div class="micro" id="meters"></div><div class="track"><i></i><span id="opponent" hidden></span></div></div>
         <div id="points"><b id="score">0</b><span><svg><use href="#crystal"/></svg><span id="gemCount">0</span><em id="combo"></em></span></div>
         <button id="pause" class="round glass" aria-label="Пауза"><svg><use href="#pause-sign"/></svg></button>
       </div>
-      <div id="message" aria-live="polite"></div>
-      <div id="notice"></div>
       <div id="instruments">
         <button id="burn" aria-label="Форсаж"><span><svg><use href="#boost"/></svg></span><b>Форсаж</b></button>
         <div id="speed"><b>0</b><span class="micro">км/ч</span></div>
@@ -96,9 +95,9 @@
         <div class="micro">Forma / Dimensions</div><h2>Как летать</h2>
         <p>Летите до портала. Коснитесь левой или правой части экрана, чтобы сменить полосу. Можно свайпать или нажимать ← и →.</p>
         <ul>
-          <li><svg><use href="#jump"/></svg><span>Прыгайте через низкие лучи свайпом вверх или клавишей ↑. Высокие стены обходите сбоку.</span></li>
-          <li><svg><use href="#boost"/></svg><span>Кристаллы заряжают форсаж. Нажмите молнию или пробел, чтобы пробить преграды.</span></li>
-          <li><svg><use href="#crystal"/></svg><span>На развилке зелёный плюс чинит корпус, голубая молния даёт заряд и 350 очков.</span></li>
+          <li><svg><use href="#jump"/></svg><span>Прыгайте через низкие лучи свайпом вверх или клавишей ↑. Высокие стены обходите сбоку. Смените полосу на взлёте и пройдите над лучом с бочкой для бонуса.</span></li>
+          <li><svg><use href="#boost"/></svg><span>Кристаллы, прыжки через барьеры и полёт за соперником заряжают форсаж. При 100% нажмите молнию или пробел. После разгона привод остывает 2,5 с.</span></li>
+          <li><svg><use href="#crystal"/></svg><span>На развилке зелёный плюс чинит корпус, голубая молния даёт до 28% заряда и 350 очков.</span></li>
         </ul>
         <p id="modeDesc"></p>
         <button id="learnPlay" class="primary">В полёт <svg><use href="#play"/></svg></button>

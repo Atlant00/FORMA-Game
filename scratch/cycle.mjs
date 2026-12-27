@@ -42,3 +42,74 @@ boost.command('boost')
 boost.impact({kind:'wall'})
 assert.equal(boost.lives,3)
 assert.equal(boost.charge,0)
+
+// Simulate button mashing in a continuous stream of pickups. No collection
+// method can refill the capacitor while it is firing or cooling down.
+for(const ship of [0,1,2]){
+  let starts=0
+  const f=new Flight(0,2,ship,kind=>{if(kind==='boost')starts++})
+  assert(!f.ready)
+  f.command('boost')
+  assert.equal(starts,0)
+  f.recharge(1)
+  f.command('boost')
+  const duration=f.boostDuration
+  for(let i=0;i<Math.floor((duration+2.49)*120);i++){
+    f.command('boost')
+    f.resolve({kind:'gem',x:0})
+    f.resolve({kind:'flux',x:0})
+    assert.equal(f.charge,0)
+    f.tick(1/120)
+  }
+  assert.equal(starts,1)
+  for(let i=0;i<6;i++)f.tick(1/120)
+  assert.equal(f.cooldown,0)
+  assert(f.charge<.01)
+  f.resolve({kind:'flux',x:0})
+  assert(f.charge>=.28&&f.charge<.29)
+  f.command('boost')
+  assert.equal(starts,1)
+  f.recharge(.73)
+  f.command('boost')
+  assert.equal(starts,2)
+  assert.equal(f.rival,null)
+}
+console.log('Charge, lockout and recharge verified for every ship')
+
+for(const hz of [30,60,120,144]){
+  const f=new Flight(0,0,0)
+  f.command('jump')
+  f.command('right')
+  for(let n=0;n<hz;n++){
+    if(n===Math.floor(hz*.47))f.resolve({kind:'bar',x:0})
+    f.tick(1/hz)
+  }
+  assert.equal(f.tricks,1)
+  assert.equal(f.roll,0)
+  assert.equal(f.hits,0)
+  assert.equal(f.points,320)
+  assert(f.x>.999)
+  f.command('jump')
+  f.command('left')
+  for(let i=0;i<hz;i++)f.tick(1/hz)
+  assert.equal(f.tricks,1,'empty jumps cannot farm points')
+}
+const duel=new Flight(0,1,0)
+duel.rival.x=duel.rival.target=0
+duel.tick(1/60)
+assert(duel.drafting)
+assert(duel.charge>.301)
+duel.rival.d=duel.d-1
+duel.tick(1/60)
+assert.equal(duel.points,300)
+duel.tick(1/60)
+assert.equal(duel.points,300)
+duel.finish(true)
+assert.equal(duel.place,1)
+assert.equal(duel.points,2200)
+const next=duel.upcoming.events
+while(duel.finished)duel.tick(1/120)
+assert.equal(duel.events,next)
+assert.equal(duel.level,1)
+assert.equal(duel.lap,1)
+console.log('Air rolls, drafting, overtake, finish and portal preview verified')

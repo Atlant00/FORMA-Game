@@ -33,7 +33,21 @@ export const sound={
   },
   event(kind){
     if(!this.on)return
-    const param={gem:[1240,2120,.115,.049],hit:[152,32,.32,.14],jump:[230,640,.22,.06],
+    if(['pass','boost','win','trick','break'].includes(kind)){
+      const air=context.createBufferSource(),filter=context.createBiquadFilter(),level=context.createGain()
+      air.buffer=noise
+      filter.type='bandpass'
+      const t=context.currentTime,d=kind==='win'?1.75:kind==='boost'?1.12:.45
+      filter.frequency.setValueAtTime(190,t)
+      filter.frequency.exponentialRampToValueAtTime(kind==='break'?3700:1750,t+d*.23)
+      filter.frequency.exponentialRampToValueAtTime(105,t+d)
+      level.gain.setValueAtTime(.001,t)
+      level.gain.linearRampToValueAtTime(.24,t+d*.18)
+      level.gain.exponentialRampToValueAtTime(.001,t+d)
+      air.connect(filter).connect(level).connect(context.destination)
+      air.start(t);air.stop(t+d)
+    }
+    const param={trick:[270,860,.29,.05],gem:[1240,2120,.115,.049],hit:[152,32,.32,.14],jump:[230,640,.22,.06],
       boost:[108,1024,.67,.085],vault:[520,1180,.26,.055],crash:[190,26,.67,.12],
       pad:[184,520,.31,.06],win:[270,1280,.63,.1],world:[430,1440,.68,.054],tap:[550,390,.07,.042],
       repair:[523,1080,.26,.06],flux:[523,1320,.26,.08],break:[230,95,.19,.09]}[kind]

@@ -2,7 +2,7 @@
 // Paint the far panels first; crisp strips along the panel edges catch starlight.
 const {sin,cos}=Math
 export const fleet=[
-  {name:'Vector',perk:'Разгон на старте',desc:'Начинает каждый полёт с полным зарядом форсажа.',price:0,light:'#61eeff',paint:'#e3f2ff',trim:'#2269ea'},
+  {name:'Vector',perk:'Разгон на старте',desc:'На старте форсаж уже заряжен на 30%.',price:0,light:'#61eeff',paint:'#e3f2ff',trim:'#2269ea'},
   {name:'Manta',perk:'Магнит',desc:'Притягивает кристаллы даже с соседних полос.',price:36,light:'#ffcf69',paint:'#ffad40',trim:'#fc4b20'},
   {name:'Spectre',perk:'Фазовый привод',desc:'Заряд форсажа расходуется на треть медленнее.',price:80,light:'#eb80ff',paint:'#b8a5ff',trim:'#7536ed'}
 ]

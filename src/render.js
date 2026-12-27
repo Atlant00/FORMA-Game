@@ -1,6 +1,6 @@
 import { worlds } from './data.js'
 import { drawShip, fleet, haze } from './craft.js'
-import { clamp, laneAt } from './race.js'
+import { clamp, laneAt, transitDuration } from './race.js'
 
 const {sin,cos,min,max,abs,PI,floor,hypot}=Math
 const TAU=2*PI
@@ -46,31 +46,34 @@ function center(s,level){
   const p=s+level*74
   return (3.3+level*.38)*sin(p*.046)+1.2*sin(p*.094)
 }
-function rise(s,level){return .67*sin(s*.079+level*3)+.33*sin(s*.131)}
+function rise(s,level){return .45*sin(s*.066+level*3)+.21*sin(s*.105)}
 function projection(view){
   const {w,h,d,x,menu,level,warp,time,portrait}=view
   const side=menu&&!portrait
-  const unit=menu?min(w*.292,h*.31):min(w*.26,h*.245)
-  const f=min(w*1.23,h*(menu?.76:.895))*(1-warp*.13)
+  const motion=menu||reduced.matches?0:1
+  const launch=motion*view.launch
+  const pull=motion*(warp*.14+view.pace*.055+view.lift*.038)
+  const unit=menu?min(w*.292,h*.31):min(w*.26,h*.245)*(1-pull+launch*.31)
+  const f=min(w*1.23,h*(menu?.76:.895))*(1-pull*1.3)
   const near=f/unit
-  const middle=side?w*.671:w*.5
-  const horizon=h*(menu?(portrait?.34:.426):.414)
+  const middle=side?w*.671:w*(.5+launch*.126)
+  const horizon=h*(menu?(portrait?.34:.426):.374)+motion*h*(view.land*.018+view.lift*.03-warp*.021)
   const sy=h*(menu?(portrait?.527:.652):portrait?.717:.737)
   const eye=(sy-horizon)/unit+.24
   const offset=center(d,level)
   const yaw=(center(d+21,level)-offset)/21
   const base=rise(d,level)
-  const pitch=(rise(d+18,level)-base)/18
+  const pitch=(rise(d+23,level)-base)/32
   const travel=menu?.47:1
-  const lean=(sin(d*.046+level*3.4)*.078+sin(d*.095)*.039)*travel
+  const lean=launch*.12+(sin(d*.046+level*3.4)*.078+sin(d*.095)*.039)*travel
   function slice(z){
     const scale=f/max(.14,near+z)
     const lateral=(center(d+z,level)-offset-yaw*z)*travel
     const vertical=(rise(d+z,level)-base-pitch*z)*travel
     const angle=lean*.76+.094*(sin((d+z)*.083)-sin(d*.083))*travel
     const dx=cos(angle)*scale,dy=sin(angle)*scale
-    const cx=middle+(lateral-x*(portrait?.275:.2))*scale
-    const cy=horizon+(eye-vertical)*scale
+    const cx=middle+(lateral-view.cameraX*(portrait?.32:.245))*scale
+    const cy=horizon+(eye-vertical)*scale+(cx-middle)*view.roll
     return {cx,cy,scale,angle,at:(a,b=0)=>[cx+a*dx+b*dy,cy+a*dy-b*dx]}
   }
   return {slice,unit,near,middle,horizon,yaw,lean,eye}
@@ -91,20 +94,20 @@ function drawSky(c,view){
 
 function beams(c,v){
   const {w,h,time,warp,menu,middle,horizon,d,palette}=v
-  const t=d*.0025+time*.018
-  for(let j=0;j<(menu?66:117);j++){
+  const t=d*.008+time*.018
+  for(let j=0;j<(menu?55:155);j++){
     const a=TAU*n01(j*73)
     const b=(n01(j*52+12)+t*(.94+n01(j+7)))%1
     const r=(.055+b*b*.92)*max(w,h)
     const x=middle+r*cos(a),y=horizon+sin(a)*r
     if(x<-15||y<-15||x>w+15||y>h+15)continue
-    const q=(menu?.002:.014+warp*.095)*r
+    const q=(menu||reduced.matches?.002:.009+v.pace*.019+warp*.133)*r
     line(c,j%4?palette.light+'96':'#ffffffae',.48+b*1.2,[x,y],[x+cos(a)*q,y+sin(a)*q])
   }
 }
 
 // Polygonal superstructure with segmented metal plating and emissive insets.
-function ring(c,sl,P,clock,finish=false,menu=false){
+function ring(c,sl,P,clock,finish=false,menu=false,destination=null){
   const [x,y]=sl.at(0,1.37),r=sl.scale*(finish?1.95:menu?2.16:2.31)
   if(r<6||r>2600)return
   const ink=finish?'#ffeb9c':P.light
@@ -135,60 +138,258 @@ function ring(c,sl,P,clock,finish=false,menu=false){
     }
   }
   if(finish){
+    if(destination?.naturalWidth){
+      c.save()
+      c.beginPath();c.arc(0,0,r*.943,0,TAU);c.clip()
+      c.drawImage(destination,-1.47*r,-r,2.85*r,2*r)
+      c.restore()
+    }
     const g=c.createRadialGradient(0,0,r*.05,0,0,r*.97)
-    g.addColorStop(0,'#ffffff');g.addColorStop(.38,'#fffed756');g.addColorStop(.74,ink+'99');g.addColorStop(1,'#ffffff')
+    g.addColorStop(0,'#ffffff00');g.addColorStop(.58,'#bcedff24')
+    g.addColorStop(.91,ink+'8a');g.addColorStop(1,'#ffffff')
     circle(c,0,0,r*.95,g)
     for(let i=0;i<5;i++){
       const radius=.91*r*((i*.2+clock*.59)%1)
-      arc(c,0,0,radius,0,TAU,2,'#ffffffa8')
+      arc(c,0,0,radius,0,TAU,max(.6,r*.006),'#ffffff6a')
     }
-    ray(c,0,0,r*1.54,ink)
+    ray(c,0,-r*.51,r*1.12,ink)
   }
   c.restore()
 }
 
-function pillar(c,sl,P,i,s){
-  const wide=n01(i*5+s)*.76+.18
-  const px=(2.84+4.4*n01(i+25*s))*s, py=-1.6+n01(i*7+s)*5.7
-  if(sl.scale*abs(px)>c.canvas.width*1.4)return
-  const drop=8
-  const a=(x,y)=>sl.at(px+x*s,py+y)
-  const tip=a(wide,.35)
-  const fill=gradient(c,...a(0,.35),...a(0,-5),P.mid,'#0b142c',P.deep,'#050813')
-  solid(c,fill,[a(0,0),tip,a(wide,-drop),a(0,-drop)])
-  solid(c,'#060c1f',[a(0,0),a(-wide*.32,-.21),a(-wide*.32,-drop),a(0,-drop)])
-  line(c,P.light+'cf',max(.5,sl.scale*.009),a(-wide*.32,-.21),a(0,0),tip)
-  line(c,P.light+'77',max(.6,sl.scale*.016),a(0,0),a(0,-2.5))
-  if(sl.scale>17){
-    for(let k=0;k<6;k++){
-      const h1=-.24-k*.37
-      line(c,P.light+'6b',.85,a(.12*wide,h1),a(.74*wide,h1+.18))
+// Cache the distant city as a panoramic strip, with a different shoreline
+// in each world. Only the near districts need per-frame perspective work.
+const skylines=[]
+function skyline(c,v){
+  const {w,h,horizon,level,palette:P,d,yaw}=v
+  if(!skylines[level]){
+    const map=document.createElement('canvas')
+    map.width=2400;map.height=620
+    const g=map.getContext('2d')
+    for(let row=0;row<3;row++){
+      for(let x=-70;x<2400;){
+        const seed=(row+1)*178+level*237+x
+        const width=floor(35+n01(seed)*118)
+        const y=floor(180+row*47-100*n01(seed+83)+37*sin(x*.016+level))
+        const accent=n01(seed+37)>.81?'#ffbf74':P.light
+        const ink=row===0?P.mid:row===1?P.deep:'#07132c'
+        g.fillStyle=gradient(g,x,y,x,y+220,ink,P.deep,'#030920')
+        g.fillRect(x,y,width,620-y)
+        g.fillRect(x+width*.2,y-9,width*.55,13)
+        g.fillStyle=accent
+        g.fillRect(x+width*.2,y-9,width*.55,1)
+        if(n01(seed+52)>.6){
+          line(g,ink,2,[x+13,y],[x+13,y-25])
+          circle(g,x+13,y-25,1.4,'#ffb0ac')
+        }
+        for(let j=0;j<20;j++){
+          g.fillStyle=j%4?P.mid+'65':accent+'83'
+          g.fillRect(x,y+5+j*8,width,1)
+          g.fillStyle=j%5?P.light+'b8':'#fff0c8'
+          for(let k=4;k<width-6;k+=7){
+            if(n01(seed+77*j+k)>.54)g.fillRect(x+k,y+j*8+2,4,2)
+          }
+        }
+        x+=width+3
+      }
+      for(let j=0;j<3;j++){
+        const pts=Array.from({length:61},(_,i)=>[i*40,225+row*57+j*21+sin(i*.18+row*2)*54])
+        line(g,'#040f28',10,...pts)
+        line(g,j===1?'#ffb668':P.light,1.4,...pts)
+      }
     }
-    line(c,P.light,max(1,sl.scale*.025),a(wide*.78,-.32),a(wide*.78,-2))
-    if(i%2===0){
-      const [x,y]=a(0,0)
-      line(c,'#c9eeff',.85,[x,y],[x,y-sl.scale*.52])
-      circle(c,x,y-sl.scale*.52,1.5,white)
-      haze(c,x,y-sl.scale*.52,sl.scale*.22,P.light,.9)
-    }
+    skylines[level]=map
   }
+  const span=max(w*1.6,h*2.7),scale=span/2400
+  const x=(w-span)/2-yaw*span*.27+sin(d*.014)*span*.018
+  c.save()
+  c.globalAlpha=.72
+  c.drawImage(skylines[level],x,horizon-117*scale,span,620*scale)
+  c.restore()
 }
-function terrain(c,v){
-  const {slice,d,palette:P,w,h,horizon,time,menu,near}=v
-  const first=floor(d/4)
-  for(let i=first+18;i>=first-1;i--){
-    const z=i*4-d
-    if(z<1-near)continue
-    c.globalAlpha=clamp(1.15-z/72,.04,.94)
-    const sl=slice(z)
-    pillar(c,sl,P,i,1);pillar(c,sl,P,i,-1)
+
+function rooftop(c,A,B,point,top,inner,outer,seed,tint,P){
+  const step=outer-inner
+  const a=point(A,inner,top),b=point(B,inner,top)
+  // Recessed solar arrays, service lanes and illuminated landing docks.
+  for(let k=0;k<4;k++){
+    const u=inner+step*(.36+k*.147)
+    solid(c,'#060f29ab',[point(A,u,top),point(A,u+step*.126,top),point(B,u+step*.126,top),point(B,u,top)],P.light+'49',.7)
+  }
+  for(const t of [.18,.28]){
+    const u=inner+t*step
+    line(c,P.fog+'a6',max(1,A.scale*.016),point(A,u,top),point(B,u,top))
+  }
+  const height=.6+n01(seed+352)*2.1
+  const lip=inner+.42*step,back=outer-.55
+  const front=(x,y)=>point(A,x,top+y)
+  const rear=(x,y)=>point(B,x,top+y)
+  solid(c,P.deep,[front(lip,0),rear(lip,0),rear(lip,height),front(lip,height)])
+  solid(c,'#08132a',[front(lip,0),front(back,0),front(back,height),front(lip,height)])
+  solid(c,gradient(c,...a,...b,'#192e50',P.mid),[front(lip,height),rear(lip,height),rear(back,height),front(back,height)],tint+'a0')
+  for(let j=.24;j<height;j+=.31){
+    line(c,j<.3?tint:P.mid+'a3',max(.75,A.scale*.048),rear(lip,j),front(lip,j),front(back,j))
+  }
+  for(let k=0;k<5;k++){
+    const u=lip+(back-lip)*(k+.5)/5
+    line(c,'#050a1e',max(1,A.scale*.12),front(u,0),front(u,height))
+  }
+  const beacon=rear(lip,height+.53)
+  line(c,white,1,rear(lip,height),beacon)
+  circle(c,...beacon,1.55,'#ff996a')
+  haze(c,...beacon,B.scale*.47,'#ff5055',.7)
+}
+
+// Terraced orbital districts below the expressway. Each block keeps its
+// dimensions and light pattern as the camera passes its world coordinate.
+function district(c,v){
+  const {d,slice,palette:P,w,h,level}=v
+  for(let i=floor(d/10)+15;i>=floor(d/10)-1;i--){
+    const z=i*10-d
+    if(z<-8)continue
+    for(const side of [-1,1]){
+      const seed=i*17+side*7+level*52
+      const inner=4.2+n01(seed)*5,outer=inner+6+n01(seed+1)*11
+      const top=-1.52-5.3*n01(seed+2),depth=5+n01(seed+3)*4
+      const A=slice(max(-1,z)),B=slice(z+depth)
+      const point=(s,x,y)=>[s.cx+side*x*s.scale,s.cy-y*s.scale]
+      const a=point(A,inner,top),b=point(B,inner,top)
+      if((side>0&&min(a[0],b[0])>w)||(side<0&&max(a[0],b[0])<0)||b[1]>h)continue
+      c.globalAlpha=clamp((155-z)/96,0,.94)
+      const e=point(A,outer,top),f=point(B,outer,top)
+      const bottom=p=>[p[0],h+10]
+      solid(c,'#060c21',[b,f,bottom(f),bottom(b)])
+      solid(c,'#09162e',[a,b,bottom(b),bottom(a)])
+      solid(c,'#040c1f',[a,e,bottom(e),bottom(a)])
+      solid(c,gradient(c,...a,...b,P.deep,'#253961',P.mid),[a,b,f,e],'#91d5ff78')
+      const tint=n01(seed+50)>.25?P.light:'#ffb26b'
+      line(c,tint,max(1,A.scale*.042),e,a,b)
+      if(z>65)continue
+      const floors=min(14,Math.ceil(h/B.scale))
+      for(let j=1;j<=floors;j++){
+        const y=top-j*.39
+        const l=point(A,inner,y),r=point(B,inner,y)
+        if(r[1]>h&&l[1]>h)break
+        line(c,j%4?P.mid+'79':tint,max(1,B.scale*.075),r,l,point(A,outer,y))
+        if(z<37){
+          for(let k=0;k<12;k++){
+            const start=inner+.12+k*.54
+            if(start+.39>outer||n01(seed+j*113+k)<.52)continue
+            line(c,j%4?P.fog+'a8':'#fff2c3',max(1,A.scale*.073),point(A,start,y+.08),point(A,start+.34,y+.08))
+          }
+          for(let k=0;k<8;k++){
+            if(n01(seed+j*41+k)<.42)continue
+            const t=k/8
+            line(c,j%3?'#cef6ff':'#ffce94',max(1,B.scale*.062),
+              [blend(l[0],r[0],t),blend(l[1],r[1],t)],
+              [blend(l[0],r[0],t+.063),blend(l[1],r[1],t+.063)])
+          }
+        }
+      }
+      if(z<49)rooftop(c,A,B,point,top,inner,outer,seed,tint,P)
+      if(n01(seed+15)<.42){
+        const [x,y]=point(B,inner+1,top)
+        c.save();c.translate(x,y);c.scale(1,.26)
+        arc(c,0,0,B.scale*1.65,0,TAU,max(1,B.scale*.09),tint)
+        arc(c,0,0,B.scale*1.32,0,TAU,1,white)
+        c.restore()
+        haze(c,x,y,B.scale*2,tint,.48,.21)
+      }
+    }
   }
   c.globalAlpha=1
-  const gap=menu?39:45
+}
+
+// Hover coupes. The body is a bevelled volume with a glazed canopy,
+// independent thrusters and a light trail aligned with its velocity.
+function coupe(c,x,y,size,angle,color,front,profile,tail=0){
+  const lamps=front?'#b8faff':'#ff405f'
+  c.save()
+  c.translate(x,y);c.rotate(angle);c.scale(size,size)
+  const trail=gradient(c,0,0,profile?-3:tail,profile?0:front?-.31:.42,lamps+'c0',lamps+'00')
+  if(profile){
+    solid(c,trail,[[-.55,0],[-3,-.03],[-3,.07],[-.55,.085]])
+    solid(c,'#08132f',[[-.53,-.05],[-.25,-.24],[.14,-.24],[.45,-.04]],color,.025)
+    solid(c,color,[[-.77,-.09],[.43,-.075],[.79,.02],[.64,.12],[-.61,.14]])
+    solid(c,'#081227',[[-.69,.03],[.7,.04],[.48,.19],[-.53,.19]])
+    line(c,white,.03,[.42,-.034],[.76,.018])
+    line(c,'#ff3159',.065,[-.76,-.04],[-.59,-.02])
+    for(const k of [-.45,.43])line(c,'#76edff',.04,[k-.12,.17],[k+.12,.17])
+  }else{
+    for(const k of [-1,1]){
+      solid(c,trail,[[k*.34,0],[k*.55,0],[k*.59+tail,front?-.31:.42],[k*.47+tail,front?-.31:.42]])
+    }
+    solid(c,'#061029',[[-.6,.01],[-.34,-.29],[.34,-.29],[.6,.01],[.45,.24],[-.45,.24]],color,.026)
+    solid(c,'#34619a',[[-.4,-.08],[-.28,-.24],[.27,-.24],[.4,-.08]])
+    line(c,'#a2e8ff',.018,[-.27,-.203],[.11,-.203])
+    solid(c,'#071125',[[-.71,.13],[-.59,-.05],[.59,-.05],[.71,.13],[.45,.24],[-.45,.24]])
+    solid(c,color,[[-.59,-.095],[.59,-.095],[.53,.07],[0,.13],[-.53,.07]])
+    for(const k of [-1,1]){
+      line(c,color,.04,[.65*k,.08],[.53*k,.12],[.50*k,.21])
+      line(c,'#9bbed6',.018,[.19*k,.16],[.09*k,.16])
+      line(c,lamps,.075,[.56*k,-.02],[.24*k,.024])
+      line(c,white,.022,[.54*k,-.025],[.32*k,.012])
+      line(c,'#76f8ff',.036,[.45*k,.2],[.21*k,.2])
+    }
+  }
+  c.restore()
+  if(size>9)haze(c,x,y,size*.93,lamps,.4,.24)
+}
+
+function traffic(c,v){
+  const {d,time,slice,w,h,palette:P}=v
+  const cars=[]
+  for(let lane=0;lane<6;lane++){
+    const side=lane%2?1:-1
+    const front=lane===1||lane===4
+    const speed=front?-8-lane:4+lane*.8
+    const spacing=16+lane
+    const origin=d-time*speed
+    for(let i=floor(origin/spacing)-1;i<=floor(origin/spacing)+6;i++){
+      const id=i*19+lane*37
+      const z=i*spacing-origin+5*n01(id)
+      if(z< -1.5||z>98)continue
+      const s=slice(z)
+      const x=s.cx+side*(2.45+lane*.57+.45*n01(id+1))*s.scale
+      const altitude=[.55,1.05,3.8,4.6,-1.1,-.8][lane]+.25*sin(time+i)
+      const y=s.cy-altitude*s.scale
+      cars.push({x,y,z,size:s.scale*.65,tail:side*(front?-1:1)*1.58,angle:s.angle*.6,color:[P.light,'#ffd28c','#ff779e','#e6eeff'][abs(id)%4],front})
+    }
+  }
+  // High cross traffic passes over the track, never through the racing lanes.
+  for(let i=floor(d/24);i<floor(d/24)+4;i++){
+    const z=i*24+12-d
+    if(z<0)continue
+    const s=slice(z),dir=i%2?1:-1
+    for(let j=0;j<4;j++){
+      const x=s.cx+dir*((time*6.5+j*11+n01(i+j)*5)%44-22)*s.scale
+      const y=s.cy-(4.8+n01(i)*4+j*.27)*s.scale
+      cars.push({x,y,z,size:s.scale*.82,angle:dir===1?-.06:PI+.06,color:j%2?'#ffbf6b':P.light,profile:true})
+    }
+  }
+  for(const car of cars.sort((a,b)=>b.z-a.z)){
+    const {x,y,z,size,angle,color,front,profile}=car
+    if(x< -size*3||x>w+size*3||y< -size||y>h+size)continue
+    c.globalAlpha=clamp((98-z)/50,0,1)
+    if(profile&&angle>PI){
+      c.save();c.translate(x,y);c.scale(-1,1)
+      coupe(c,0,0,size,-.06,color,front,true)
+      c.restore()
+    }else coupe(c,x,y,size,angle,color,front,profile,car.tail)
+  }
+  c.globalAlpha=1
+}
+
+function terrain(c,v){
+  skyline(c,v)
+  district(c,v)
+  traffic(c,v)
+  const {slice,d,palette:P,w,h,horizon,time,menu,near}=v
+  const gap=menu?39:83
   for(let i=floor(d/gap)+2;i>=floor(d/gap)-1;i--){
-    const z=i*gap+(menu?6:15)-d
-    if(z<-near*.84||z>78||(!menu&&v.length-d-z<12))continue
-    c.globalAlpha=clamp(1.23-z/70,.05,1)
+    const z=i*gap+(menu?6:38)-d
+    if(z<-near*.84||z>128||(!menu&&v.length-d-z<18))continue
+    c.globalAlpha=clamp((128-z)/84,0,1)
     ring(c,slice(z),P,time+i*4,false,menu)
   }
   c.globalAlpha=1
@@ -198,7 +399,7 @@ function terrain(c,v){
 
 function road(c,v){
   const {slice,d,palette:P,near,horizon,h,w,middle,menu}=v
-  const gap=1.6,first=floor((d-near+.08)/gap),last=floor((d+75)/gap)
+  const gap=1.6,first=floor((d-near+.08)/gap),last=floor((d+205)/gap)
   const far=last*gap-d
   let B=slice(far)
   // Opaque base prevents anti-aliasing seams between track panels.
@@ -215,9 +416,13 @@ function road(c,v){
     B=B1
     const panel=(from,to,color,level=0)=>solid(c,color,[A.at(from,level),B.at(from,level),B.at(to,level),A.at(to,level)])
     const width=B.scale
-    const fog=clamp(1.21-z/69,.23,1)
+    const fog=clamp((205-z)/158,0,1)
     c.globalAlpha=fog
-    if(z<=32){
+    if(z>56){
+      for(const side of [-1,1])panel(side*1.46,side*1.62,P.light)
+      continue
+    }
+    if(z<=40){
       panel(-1.52,1.52,i%2?P.mid+'25':P.mid+'14')
       for(const mid of [-1,0,1]){
         panel(mid-.446,mid+.446,i%2?'#02071755':'#09142b88')
@@ -239,6 +444,13 @@ function road(c,v){
       panel(s*1.55,s*1.66,i%4===0?'#e1ffff':P.mid,.084)
       panel(s*1.56,s*1.601,white,.088)
       if(z<=27){
+        const light=clamp(.5+.5*sin(i*.68-v.time*4),0,1)
+        const edge=gradient(c,...A.at(s*1.49),...A.at(s*.72),P.mid+'60',P.mid+'15',P.mid+'00')
+        panel(s*.72,s*1.49,edge)
+        if(light>.5)panel(s*1.44,s*1.47,white+'a3')
+        if(i%6===0){
+          line(c,P.light+'8f',max(.7,width*.009),A.at(s*1.41),A.at(s*1.2,.001),B.at(s*1.17))
+        }
         panel(s*1.33,s*1.35,P.light+'7d')
         if(i%4===1)panel(s*1.36,s*1.42,white)
         if(i%3===0){
@@ -252,8 +464,8 @@ function road(c,v){
   }
   c.globalAlpha=1
   // Light reflected from the vanishing point.
-  const van=slice(49)
-  haze(c,van.cx,van.cy,min(w,h)*.15,P.fog,.62,.56)
+  const van=slice(138)
+  haze(c,van.cx,van.cy,min(w,h)*.12,P.fog,.42,.56)
   ray(c,van.cx,van.cy,min(w,h)*.23,P.light)
 }
 
@@ -357,21 +569,115 @@ function pulse(c,sl,o,z,slice,t){
 
 function drawItems(c,flight,v){
   const {slice,d,time,palette}=v
+  let rival=flight.rival
+  const drawRival=()=>opponent(c,rival,v,flight.ship,flight.drafting)
   let last=flight.next
-  while(last<flight.events.length&&flight.events[last].z-d<50)last++
+  while(last<flight.events.length&&flight.events[last].z-d<125)last++
   for(let i=last-1;i>=flight.next;i--){
     const o=flight.events[i]
+    if(rival&&rival.d>=o.z){c.globalAlpha=1;drawRival();rival=null}
     const z=o.z-d,sl=slice(z)
-    c.globalAlpha=clamp(1.43-z/36,.08,1)
+    c.globalAlpha=clamp((125-z)/87,0,1)
     if(o.kind==='gem')gem(c,sl,o,time)
     else if(o.kind==='wall'||o.kind==='fork'||o.kind==='slide')wall(c,sl,laneAt(o,d),o.kind==='slide',time)
     else if(o.kind==='bar')bar(c,sl,time)
     else if(o.kind==='pad')pad(c,slice,z,o.x)
     else if(o.kind==='pulse')pulse(c,sl,o,z,slice,time)
-    else if(o.kind==='finish')ring(c,sl,palette,time,true)
+    else if(o.kind==='finish')ring(c,sl,palette,time,true,false,sky[(v.level+1)%4])
     else power(c,sl,o,time)
   }
   c.globalAlpha=1
+  if(rival)drawRival()
+}
+
+function opponent(c,r,v,ship,drafting){
+  const z=r.d-v.d
+  if(z< -2.2||z>104)return
+  const sl=v.slice(z),[x,y]=sl.at(r.x,.31+r.height)
+  c.save()
+  c.globalAlpha=clamp(min((104-z)/40,(z+2.2)/2.2),0,1)
+  if(abs(r.x-v.x)<.65)c.globalAlpha*=clamp(.24+abs(z)*.19,.24,1)
+  if(drafting){
+    for(const k of [-1,1]){
+      const pts=[]
+      for(let j=0;j<=10;j++){
+        const t=j/10
+        pts.push(v.slice(z*(1-t)).at(r.x+(v.x-r.x)*t+k*(.25+t*.22),.17+.045*sin(t*9-v.time*8)))
+      }
+      line(c,'#ffcc6d99',1.8,...pts)
+    }
+  }
+  drawShip(c,{id:(ship+1)%3,x,y,size:sl.scale*.81,bank:r.bank-sl.angle,
+    yaw:-r.bank*.29,time:v.time,jet:.74,boost:r.speed>15?.38:0})
+  const dy=y-sl.scale*.52
+  solid(c,'#ffd267',[[x-6,dy-4],[x+6,dy-4],[x,dy+1]])
+  c.restore()
+}
+
+function ease(t){
+  t=clamp(t,0,1)
+  return t*t*(3-2*t)
+}
+
+// The aperture opens onto the incoming track. Both ends are drawn in
+// perspective, with a continuous camera and the ship in front of the tunnel.
+function transit(c,v,t,from,to){
+  const {w,h}=v
+  const strength=ease(t/.37)*(1-ease((t-1.43)/(transitDuration-1.43)))
+  if(strength<=0)return
+  const reduce=reduced.matches
+  const radius=hypot(w,h)*.79
+  const x=w*(.5+(reduce?0:.065*sin(t*4)*strength)),y=h*(.42+.035*strength)
+  c.save()
+  c.globalAlpha=strength
+  const opening=ease((t-.88)/.91)
+  if(opening>0){
+    // Widen a real window onto the new scene, leaving the rim in motion.
+    c.beginPath()
+    c.rect(0,0,w,h)
+    c.moveTo(x+radius*opening,y)
+    c.arc(x,y,radius*opening,0,TAU)
+    c.clip('evenodd')
+  }
+  const g=c.createRadialGradient(x,y,0,x,y,radius)
+  g.addColorStop(0,to.light);g.addColorStop(.08,to.mid);g.addColorStop(.36,to.deep)
+  g.addColorStop(.82,from.deep);g.addColorStop(1,'#02081a')
+  c.fillStyle=g;c.fillRect(0,0,w,h)
+  c.translate(x,y)
+  const travel=t*(reduce?.42:2.9)
+  // Twisting longitudinal ribs provide depth between the moving hoops.
+  for(let j=0;j<20;j++){
+    const edge=[],inner=[]
+    for(let k=0;k<=18;k++){
+      const u=k/18,r=(.018+u*u*u)*radius
+      const angle=j*TAU/20+(reduce?0:u*.72+t*.36)
+      edge.push([r*cos(angle),r*sin(angle)])
+      inner.push([r*cos(angle+.12),r*sin(angle+.12)])
+    }
+    solid(c,j%2?'#09142b3d':to.mid+'2f',edge.concat(inner.reverse()))
+    line(c,j%3?to.light+'82':'#ffffff88',1.2,...edge)
+  }
+  for(let i=0;i<13;i++){
+    const u=(i+travel%1)/13,r=(.018+u*u*u)*radius
+    const a=reduce?0:u*.72+t*.36
+    const col=u<t*.59?to.light:from.light
+    arc(c,0,0,r,0,TAU,max(1,r*.029),col+'34')
+    for(let j=0;j<10;j++){
+      const b=a+j*TAU/10
+      arc(c,0,0,r,b,b+.44,max(.7,r*.006),j%3?col:white)
+      arc(c,0,0,r*1.04,b+.21,b+.39,max(.6,r*.009),col+'99')
+    }
+  }
+  for(let j=0;j<85;j++){
+    const a=n01(j)*TAU,u=(n01(j*37)+travel*.7)%1,r=radius*u*u
+    line(c,j%3?to.light+'9a':'#ffffffae',.5+u*1.8,[r*cos(a),r*sin(a)],[r*1.26*cos(a),r*1.26*sin(a)])
+  }
+  if(opening>0){
+    arc(c,0,0,radius*opening,0,TAU,8,to.light)
+    arc(c,0,0,radius*opening,0,TAU,3,white)
+  }
+  haze(c,0,0,radius*.14,to.light,.85)
+  c.restore()
 }
 
 export function createScene(canvas){
@@ -386,9 +692,9 @@ export function createScene(canvas){
     previous=null
   }
   function burst(type){
-    if(!painted||!['gem','hit','boost','break','repair','flux','crash','vault','pad'].includes(type))return
+    if(!painted||!['gem','hit','boost','break','repair','flux','crash','vault','pad','pass','trick'].includes(type))return
     const {x,y,size}=painted
-    const hue=({gem:yellow,hit:red,crash:red,repair:'#42ff95'})[type]||'#7ffaff'
+    const hue=({trick:yellow,break:'#ff5669',gem:yellow,hit:red,crash:red,repair:'#42ff95'})[type]||'#7ffaff'
     const count=type==='gem'?9:type==='crash'?80:30
     for(let i=0;i<count;i++){
       const a=Math.random()*TAU,r=(.52+Math.random()*1.7)*size
@@ -401,11 +707,19 @@ export function createScene(canvas){
     if(menu&&now-lastDraw<1/35&&previous===viewport.level)return
     previous=viewport.level;lastDraw=now
     const portrait=w/h<.91
-    const {level,ship}=menu?viewport:flight
+    const {level:source,ship}=menu?viewport:flight
+    const transitTime=flight?.win?flight.portal:0
+    const incoming=transitTime>.79
+    const level=incoming?(source+1)%4:source
     const clock=menu?now:flight.time
-    const d=menu?(-.63+.9*sin(now*.32)):flight.d+(flight.win?flight.portal*15:0)
+    const d=menu?(-.63+.9*sin(now*.32)):incoming?(transitTime-transitDuration)*flight.exitSpeed:flight.d+transitTime*18
     const x=menu?0:flight.x,warp=menu?0:flight.warp
-    const v={w,h,level,palette:worlds[level],time:clock,d,x,menu,warp,portrait,length:flight?.length}
+    const land=menu?0:sin(flight.landing/.32*PI)
+    const launch=menu||reduced.matches?0:1-ease(clock/1.25)
+    const v={w,h,level,launch,palette:worlds[level],time:clock,d,x,menu,warp,portrait,
+      length:incoming?Infinity:flight?.length,cameraX:flight?.cameraX||0,
+      pace:menu?0:min(1,flight.speed/17),lift:flight?.height||0,land,
+      roll:menu||reduced.matches?0:flight.bank*.058}
     Object.assign(v,projection(v))
     const {slice,unit}=v
     c.save()
@@ -417,29 +731,31 @@ export function createScene(canvas){
     terrain(c,v)
     road(c,v)
     if(!menu){
-      drawItems(c,flight,v)
-      if(flight.win&&flight.portal<.18)ring(c,slice(-flight.portal*10),v.palette,clock,true)
+      if(!flight.win)drawItems(c,flight,v)
+      if(incoming){
+        drawItems(c,{events:flight.upcoming.events,next:0},v)
+      }else if(flight.win&&transitTime<.2){
+        ring(c,slice(-transitTime*18),v.palette,clock,true,false,sky[(source+1)%4])
+      }
     }
+    if(transitTime)transit(c,v,transitTime,worlds[source],worlds[(source+1)%4])
     const near=slice(0)
     const base=near.at(x)
     const flying=near.at(x,.24+(menu?0:flight.height))
     const bob=sin(clock*3.1)*unit*.018
-    const size=unit*(menu?(portrait?1.41:1.42):.94)*(flight?.win?1-flight.portal:1)
-    const yaw=menu?-.18+sin(now*.6)*.115+viewport.mx*.12:flight.velocity*.011
-    const bank=menu?-.09+sin(now*.9)*.088+viewport.my*.14:flight.bank-v.lean
-    const X=flying[0],Y=flying[1]+bob-(flight?.win?flight.portal*.36*h:0)
+    const size=unit*(menu?(portrait?1.41:1.42):.94)*(1-.18*sin(PI*transitTime/transitDuration))
+    const yaw=menu?-.18+sin(now*.6)*.115+viewport.mx*.12:flight.velocity*.009+v.yaw*.21-launch*.63
+    const trick=flight?.roll&&!reduced.matches?flight.roll*TAU*ease(1-flight.jump/flight.rollStart):0
+    const bank=menu?-.09+sin(now*.9)*.088+viewport.my*.14:trick+flight.bank-v.lean+.075*sin(transitTime*TAU)
+    const X=flying[0],Y=flying[1]+bob-sin(PI*transitTime/transitDuration)*h*.105+land*h*.012
     painted={x:X,y:Y,size}
     haze(c,base[0],base[1],size*.72,'#000317',.95,.27)
     haze(c,base[0],base[1]+size*.08,size*.54,fleet[ship].light,.48,.26)
     if(!flight?.finished||flight.win){
-      drawShip(c,{id:ship,x:X,y:Y,size,bank,yaw,time:clock,boost:warp,jet:menu?.67:1,elevation:menu?.5:.418+(flight.height*.11),invincible:flight?.immune})
+      drawShip(c,{id:ship,x:X,y:Y,size,bank,yaw,time:clock,boost:warp,jet:menu?.67:1,elevation:menu?.5:.418+flight.height*.11-launch*.24-warp*.068,invincible:flight?.immune})
     }
-    if(flight?.boost>0){
-      const r=size*.75
-      arc(c,X,Y,r,0,TAU,1,'#93f1ffa1')
-      arc(c,X,Y,r,clock*5,clock*5+2,3,'#cfffff')
-      arc(c,X,Y,r,clock*5+PI,clock*5+PI+2,3,'#cfffff')
-      haze(c,X,Y,r*1.35,'#33dfff',.25)
+    if(warp>.01){
+      haze(c,X,Y+size*.22,size*1.05,'#33dfff',.25*warp,.47)
     }
     if(menu){
       const shade=portrait?gradient(c,0,h*.53,0,h,'#02091a00','#040c20db','#020717'):gradient(c,0,0,w*.7,0,'#020919e8','#030a1cca','#05091b00')
@@ -456,9 +772,6 @@ export function createScene(canvas){
         const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,hypot(w,h)*.54)
         g.addColorStop(0,'#ff154300');g.addColorStop(1,'#ff1543')
         c.globalAlpha=flight.flash;c.fillStyle=g;c.fillRect(0,0,w,h);c.globalAlpha=1
-      }
-      if(flight.portal>0&&flight.win){
-        haze(c,X,Y,flight.portal*max(w,h)*3,'#ffffff',min(1,flight.portal*2.7))
       }
     }
     c.restore()

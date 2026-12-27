@@ -56,10 +56,6 @@ h1 span{display:block;text-align:center;text-transform:uppercase;letter-spacing:
 #points b{font-size:clamp(20px,2.1vw,32px);letter-spacing:-.05em;font-weight:550;font-variant-numeric:tabular-nums}
 #points>span{display:flex;align-items:center;justify-content:flex-end;gap:5px;font:13px var(--mono)}
 #points em{font-style:normal;color:var(--tint)}
-#message,#notice{position:absolute;width:100%;text-align:center;text-shadow:0 2px 6px #030c24,0 0 14px #061338}
-#message{top:16%;font-size:clamp(16px,2vw,25px);font-weight:550;letter-spacing:-.03em}
-#message:not(:empty) span{display:inline-block;background:#031028a8;border:1px solid #fff3;border-radius:40px;padding:.54em 1em}
-#notice{top:28%;color:#fff;font-weight:600;letter-spacing:-.03em;font-size:clamp(16px,1.6vw,22px)}
 #instruments{position:absolute;display:flex;align-items:flex-end;justify-content:space-between;bottom:var(--safe-bottom);left:max(var(--gutter),env(safe-area-inset-left));right:max(var(--gutter),env(safe-area-inset-right))}
 #speed{display:flex;align-items:center;gap:8px;flex-direction:column;text-shadow:0 1px 8px #000}
 #speed b{font-weight:600;font-style:italic;letter-spacing:-.07em;font-size:clamp(26px,3vw,48px);font-variant-numeric:tabular-nums;line-height:1}
@@ -141,8 +137,6 @@ h3{margin:22px 0 7px;font-size:20px;letter-spacing:-.05em;font-weight:540}
   #points b{font-size:18px}
   #points>span{font-size:11px;gap:2px}
   #instruments button span{height:62px;width:62px}
-  #message{top:14%}
-  #notice{top:24%}
   p,li{font-size:14px}
 }
 @media(max-height:680px) and (orientation:portrait){
@@ -168,11 +162,20 @@ h3{margin:22px 0 7px;font-size:20px;letter-spacing:-.05em;font-weight:540}
   #instruments button span{width:45px;height:45px}
   #instruments button svg{width:24px;height:24px}
   #instruments button{font-size:10px;gap:4px}
-  #message{top:19%}
-  #notice{top:32%}
   #hud{gap:10px}
   #result h2{font-size:32px;margin:.2em 0}
   #stats,#result .primary,.secondaryRow{margin-top:10px}
   #stats{padding-top:8px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#rank{margin-top:8px;font:italic 600 clamp(14px,1.35vw,22px) var(--mono);text-shadow:0 2px 6px #030c24}
+#burn b{font-variant-numeric:tabular-nums}
+#burn.active span{box-shadow:0 0 25px #55eaff96;background:#086ec5ad}
+#burn.draft span:before{filter:drop-shadow(0 0 4px #ffbd52);background:conic-gradient(#ffce61 var(--charge),#ffffff1c 0)}
+#hop.roll span{border-color:#ffce61;box-shadow:0 0 24px #ffae4977;opacity:1}
+#hop.roll svg{animation:roll .58s ease-in-out}
+@keyframes roll{to{transform:rotate(360deg)}}
+.track{position:relative}
+#opponent{position:absolute;top:50%;width:7px;height:7px;background:#ffca59;box-shadow:0 0 6px #fb9f24;transform:translate(-50%,-50%) rotate(45deg)}
+#rank.first{color:#ffdc86}

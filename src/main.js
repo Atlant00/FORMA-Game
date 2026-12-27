@@ -17,7 +17,7 @@ const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(prefs))}catch
 const view={mx:0,my:0,level:prefs.level,ship:prefs.ship}
 const scene=createScene($('#flight'))
 const panel=$('#panel')
-let race=null,state='menu',chosen=prefs.ship,gesture,noticeUntil=0,previous=0
+let race=null,state='menu',chosen=prefs.ship,gesture,previous=0
 let lastHUD=0,lastCash=0
 const bestKey=()=>prefs.mode===0?'level'+prefs.level:'mode'+prefs.mode
 function setWorld(index){
@@ -125,36 +125,12 @@ all('.sound').forEach(el=>el.onclick=()=>{
   })
 })
 document.addEventListener('click',e=>{if(e.target.closest('button'))sound.event('tap')})
-function notice(msg,delay=.76){
-  noticeUntil=race.time+delay
-  text('#notice',msg)
-  $('#notice').animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:165})
-}
 function event(kind){
   scene.burst(kind)
   sound.event(kind)
-  if(kind==='gem'&&race.combo%6===0)notice('Серия '+race.combo+'  ×'+race.multiplier)
-  if(kind==='world'){
-    document.documentElement.style.setProperty('--tint',worlds[race.level].light)
-    notice(worlds[race.level].name,1.3)
-  }
+  if(kind==='world')document.documentElement.style.setProperty('--tint',worlds[race.level].light)
   if(kind==='hit'&&navigator.vibrate)navigator.vibrate(38)
   if(kind==='gem'&&race.gems%10===0)bank()
-  const msg={hit:'−1  Корпус',boost:'Форсаж',pad:'Разгон',repair:'Ремонт',flux:'Заряд  +350',vault:'Прыжок  +'+120*race.multiplier,break:'Прорыв  +75',evade:'Манёвр  +130'}[kind]
-  if(msg)notice(msg)
-}
-function hint(){
-  const f=race
-  if(f.finished)return ''
-  if(f.time<2.1)return matchMedia('(pointer:coarse)').matches?'Коснитесь слева или справа':'Смена полосы  ←  →'
-  const warning=f.events.find(o=>o.z>f.d&&o.z<f.d+Math.max(14,f.speed*1.35)&&['bar','fork','pulse','slide'].includes(o.kind))
-  if(warning){
-    if(warning.kind==='bar')return warning.z-f.d<f.speed*.82?'Прыжок  ↑':'Впереди барьер'
-    return {fork:'←  Ремонт    /    Форсаж  →',pulse:'Уходите с красной полосы',slide:'Стена смещается'}[warning.kind]
-  }
-  if(f.time<4.2&&f.mode!==2)return 'Обходите красные стены'
-  if(f.time>5.5&&f.time<7.6&&f.charge>=.999&&f.mode!==2)return 'Форсаж пробивает стены'
-  return ''
 }
 function hud(){
   const r=race
@@ -165,15 +141,22 @@ function hud(){
   text('#meters',Math.round(r.total*6)+' м')
   text('#speed b',Math.round(r.speed*21.6))
   $('.track i').style.transform='scaleX('+r.progress+')'
+  $('#opponent').hidden=!r.rival
+  if(r.rival)$('#opponent').style.left=Math.min(100,r.rival.d/r.length*100)+'%'
   all('#lives i').forEach((i,j)=>i.classList.toggle('on',r.lives>j))
   const boost=r.boost>0
-  const charge=boost?r.boost/(r.ship===2?3.9:2.6):r.charge
+  const charge=boost?r.boost/r.boostDuration:r.charge
   $('#burn').style.setProperty('--charge',Math.round(charge*100)+'%')
-  $('#burn').classList.toggle('ready',r.charge>=.999||boost)
+  $('#burn').classList.toggle('ready',r.ready)
   $('#hop').classList.toggle('jumping',r.jump>0)
-  const msg=hint()
-  if($('#message').textContent!==msg)$('#message').innerHTML=msg?'<span>'+msg+'</span>':''
-  if(noticeUntil<r.time)text('#notice','')
+  $('#burn').classList.toggle('active',boost)
+  $('#burn').classList.toggle('draft',r.drafting&&!r.ready)
+  $('#burn').setAttribute('aria-disabled',String(!r.ready))
+  $('#hop').classList.toggle('roll',!!r.roll)
+  text('#burn b',boost?r.boost.toFixed(1)+' с':r.cooldown>0?'↻ '+r.cooldown.toFixed(1)+' с':r.ready?'Форсаж':'⚡ '+Math.floor(charge*100)+'%')
+  const place=r.place||(r.rival?.d>r.d?2:1)
+  text('#rank',r.rival?place+' / 2':'')
+  $('#rank').classList.toggle('first',place===1)
   sound.drive(r.speed,r.warp)
 }
 function bank(){
@@ -188,8 +171,7 @@ function start(){
   bank()
   hide()
   race=new Flight(prefs.level,prefs.mode,prefs.ship,event)
-  lastCash=0;noticeUntil=0;gesture=null
-  text('#notice','')
+  lastCash=0;gesture=null
   state='flight'
   $('#menu').hidden=true
   $('#arena').hidden=false
@@ -213,7 +195,7 @@ function summary(paused){
   const best=prefs.best[bestKey()]||0
   text('#summary',w.name+'  /  '+modes[prefs.mode].name)
   text('#outcome',paused?'Пауза':race.win?(last?'За горизонтом':'Портал пройден'):'Крушение')
-  text('#stat',paused?'Меняйте полосу, прыгайте и включайте форсаж.':Math.round(race.total*6)+' м   ·   '+(race.score>best?'Новый рекорд':'Рекорд '+best))
+  text('#stat',paused?'Меняйте полосу, прыгайте и включайте форсаж.':(race.rival&&race.win?(race.place===1?'1-е место  ·  ':'2-е место  ·  '):'')+Math.round(race.total*6)+' м   ·   '+(race.score>best?'Новый рекорд':'Рекорд '+best))
   text('#finalScore',race.score)
   text('#earned','+'+race.gems)
   text('#streak',race.maxCombo)
@@ -234,7 +216,6 @@ $('#again').onclick=()=>{
 }
 function command(a){
   if(state!=='flight')return
-  if(a==='boost'&&race.charge<.999&&race.boost<=0)notice('Заряд  '+Math.floor(race.charge*100)+'%')
   race.command(a)
 }
 $('#burn').onclick=()=>command('boost')
@@ -281,6 +262,7 @@ window.addEventListener('pointerup',e=>{
   if(state==='menu'&&Math.abs(dx)>50)setWorld(view.level-Math.sign(dx))
   if(state==='flight'&&!gesture.moved){
     if(dy<-30)command('jump')
+    else if(dy>30)command('boost')
     else command((Math.abs(dx)>30?dx:e.clientX-innerWidth*.5)<0?'left':'right')
   }
   gesture=null
